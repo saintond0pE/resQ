@@ -446,11 +446,38 @@ Risk score alone is insufficient. Must explain WHY area is high risk (high tempe
 - **No real-time updates:** Boundary data is static, requires manual update for changes
 
 ### Existing Unit 2/3/4 Functionality Verified
-- **Unit 2 ingestion:** Existing tests pass (async tests skipped due to missing plugin)
+- **Unit 2 ingestion:** Existing tests pass
 - **Unit 3 validation:** All 25 validation tests passing
 - **Unit 4 spatial:** All 20 spatial tests passing with test geometry
 - **No regression:** Production spatial addition did not break existing functionality
 - **Backward compatible:** Spatial features remain optional in ingestion pipeline
+
+## Unit 6 Implementation Decisions
+
+### Thermal Stress Engine Architecture
+- Created `thermal.py` with `ThermalStressEngine`, `HeatIndexCalculator`, `WBGTCalculator`, `UTCICalculator`, `MRTCalculator`
+- Fully integrated with `WeatherIngestionPipeline` (via `enable_thermal=True` flag) and SQLite database persistence
+- Preserved complete provenance and administrative district metadata (`district_id`, `district_name`, `state_id`, `state_name`, `latitude`, `longitude`)
+
+### Thermal Models Implemented
+1. **Heat Index (HI)**: NWS Rothfusz regression equation with Steadman linear formula fallback for $T < 27^\circ\text{C}$, low/high humidity adjustments, and NWS hazard band classification.
+2. **Mean Radiant Temperature (MRT)**: ISO 7726 solar radiation balance model ($T_{mrt} = [(T_a+273.15)^4 + (f_p \alpha_k S_{solar})/(\varepsilon \sigma)]^{1/4} - 273.15$). Falls back cleanly to air temperature when radiation is unavailable.
+3. **Wet-Bulb Globe Temperature (WBGT)**: Outdoor WBGT equation ($0.7 T_{nw} + 0.2 T_g + 0.1 T_a$) using Stull's natural wet-bulb formula ($T_{nw}$) and solar radiation heat balance estimation for globe temperature ($T_g$). Classified using OSHA/ISO 7243 thresholds.
+4. **Universal Thermal Climate Index (UTCI)**: `pythermalcomfort` library integration with Bröde operational polynomial fallback. Classified using COST Action 730 stress categories.
+5. **Unified Thermal Stress Score**: Maximum hazard category derived across validly calculated indices (`LOW`, `MODERATE`, `HIGH`, `VERY_HIGH`, `EXTREME`).
+
+### Data Provenance & Status Taxonomy
+- **Input Provenance**: `OBSERVED`, `MODEL_DERIVED`, `CALCULATED`, `ESTIMATED`, `UNAVAILABLE`
+- **Calculation Status**: `CALCULATED`, `ESTIMATED`, `UNAVAILABLE`
+- **Zero Fake Data Rule**: Missing variables (e.g. relative humidity or radiation) set status to `UNAVAILABLE` rather than substituting fake zeros.
+
+### Dependencies Added
+- `pythermalcomfort>=2.0.0` (with `scipy`, `numba`, `llvmlite` wheel dependencies)
+- `pytest-asyncio` for asynchronous pipeline testing
+
+### Verification & Testing
+- 18 dedicated unit tests in `test_thermal.py` passing (covering valid indices, extreme heat, missing data, unit consistency, scientific sanity checks).
+- 100 total pytest test cases passing across the entire repository with 0 failures.
 
 ### Frontend
 - Backend/data correctness first

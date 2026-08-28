@@ -9,17 +9,19 @@ from database import init_db, get_db_session, save_weather_record, save_raw_resp
 from models import RawWeatherResponse, CanonicalWeatherRecord
 from validation import WeatherValidator, ValidationStatus, classify_data_type, DataType
 from spatial import get_spatial_registry, initialize_test_registry, initialize_production_registry, SpatialAssociationStatus
+from thermal import ThermalStressEngine
 
 
 class WeatherIngestionPipeline:
     """Pipeline for ingesting weather data from Open-Meteo."""
     
-    def __init__(self, enable_spatial: bool = False, use_production_boundaries: bool = False):
+    def __init__(self, enable_spatial: bool = False, use_production_boundaries: bool = False, enable_thermal: bool = False):
         self.client = OpenMeteoClient()
         self.parser = WeatherParser()
         self.validator = WeatherValidator()
         self.enable_spatial = enable_spatial
         self.use_production_boundaries = use_production_boundaries
+        self.enable_thermal = enable_thermal
         self._db_initialized = False
         self._spatial_initialized = False
     
@@ -112,6 +114,23 @@ class WeatherIngestionPipeline:
             record_dict['data_type'] = data_type.value
             record_dict['raw_response'] = raw_response.response_data if save_raw else None
             record_dict.update(spatial_info)
+            
+            # Perform thermal stress calculation if enabled
+            if self.enable_thermal:
+                thermal_rec = ThermalStressEngine.calculate_from_weather_dict(record_dict)
+                record_dict.update({
+                    'heat_index': thermal_rec.heat_index.value if thermal_rec.heat_index else None,
+                    'heat_index_status': thermal_rec.heat_index.status.value if thermal_rec.heat_index else None,
+                    'wbgt': thermal_rec.wbgt.value if thermal_rec.wbgt else None,
+                    'wbgt_status': thermal_rec.wbgt.status.value if thermal_rec.wbgt else None,
+                    'utci': thermal_rec.utci.value if thermal_rec.utci else None,
+                    'utci_status': thermal_rec.utci.status.value if thermal_rec.utci else None,
+                    'mrt': thermal_rec.mrt.value if thermal_rec.mrt else None,
+                    'mrt_status': thermal_rec.mrt.status.value if thermal_rec.mrt else None,
+                    'thermal_classification': thermal_rec.overall_classification.value,
+                    'thermal_provenance': {k: v.value for k, v in thermal_rec.input_provenance.items()},
+                    'thermal_metadata': thermal_rec.calculation_metadata
+                })
             
             validated_records.append(record_dict)
         

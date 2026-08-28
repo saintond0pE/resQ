@@ -67,6 +67,19 @@ class WeatherRecordDB(Base):
     spatial_association_status = Column(String(50), nullable=True, default="unassigned", index=True)
     spatial_association_detail = Column(Text, nullable=True)
 
+    # Thermal stress calculations
+    heat_index = Column(Float, nullable=True)
+    heat_index_status = Column(String(50), nullable=True)
+    wbgt = Column(Float, nullable=True)
+    wbgt_status = Column(String(50), nullable=True)
+    utci = Column(Float, nullable=True)
+    utci_status = Column(String(50), nullable=True)
+    mrt = Column(Float, nullable=True)
+    mrt_status = Column(String(50), nullable=True)
+    thermal_classification = Column(String(50), nullable=True, index=True)
+    thermal_provenance = Column(JSON, nullable=True)
+    thermal_metadata = Column(JSON, nullable=True)
+
 
 class RawWeatherResponseDB(Base):
     """Database model for raw API responses."""
@@ -196,7 +209,18 @@ def save_weather_record(record: dict, session: Session, skip_duplicates: bool = 
         state_id=record.get('state_id'),
         state_name=record.get('state_name'),
         spatial_association_status=record.get('spatial_association_status', 'unassigned'),
-        spatial_association_detail=record.get('spatial_association_detail')
+        spatial_association_detail=record.get('spatial_association_detail'),
+        heat_index=record.get('heat_index'),
+        heat_index_status=record.get('heat_index_status'),
+        wbgt=record.get('wbgt'),
+        wbgt_status=record.get('wbgt_status'),
+        utci=record.get('utci'),
+        utci_status=record.get('utci_status'),
+        mrt=record.get('mrt'),
+        mrt_status=record.get('mrt_status'),
+        thermal_classification=record.get('thermal_classification'),
+        thermal_provenance=record.get('thermal_provenance'),
+        thermal_metadata=record.get('thermal_metadata')
     )
     session.add(db_record)
     session.flush()

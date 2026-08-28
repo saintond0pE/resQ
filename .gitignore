@@ -21,9 +21,11 @@ wheels/
 *.egg
 
 # Virtual Environment
+.venv/
 venv/
 env/
 ENV/
+.pytest_cache/
 
 # IDE
 .vscode/

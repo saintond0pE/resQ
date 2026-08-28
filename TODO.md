@@ -148,14 +148,24 @@
 - 34 features skipped due to missing properties
 - Static boundary data (requires manual update for changes)
 
-## Future Units
+## Unit 6 Status
+✅ COMPLETED - Thermal Stress Engine
 
-### Unit 6 - Thermal Engine
-- Heat Index calculation
-- WBGT (Wet Bulb Globe Temperature)
-- UTCI (Universal Thermal Climate Index)
-- MRT (Mean Radiant Temperature)
-- Thermal stress scoring
+### Completed
+- Implemented `thermal.py` with `ThermalStressEngine`, `HeatIndexCalculator`, `WBGTCalculator`, `UTCICalculator`, and `MRTCalculator`
+- Integrated `ThermalStressEngine` into `WeatherIngestionPipeline` (`enable_thermal` flag)
+- Extended SQLite database schema (`WeatherRecordDB`) to persist thermal calculation results and provenance
+- Defined input provenance taxonomy: `OBSERVED`, `MODEL_DERIVED`, `CALCULATED`, `ESTIMATED`, `UNAVAILABLE`
+- Defined calculation status taxonomy: `CALCULATED`, `ESTIMATED`, `UNAVAILABLE`
+- Created product-level unified classification (`LOW`, `MODERATE`, `HIGH`, `VERY_HIGH`, `EXTREME`)
+- 18 comprehensive unit tests created and passing in `test_thermal.py`
+- All 100 tests passing cleanly across the entire repository test suite
+
+### Known Limitations
+- Open-Meteo current data is model-derived, so globe temperature ($T_g$) and Mean Radiant Temperature ($MRT$) are estimated via solar radiation heat balance models rather than direct physical sphere thermometer sensors.
+- UTCI is valid within $-50^\circ\text{C} \le T_a \le +50^\circ\text{C}$ and $-30^\circ\text{C} \le MRT - T_a \le +70^\circ\text{C}$. Out-of-bounds inputs return status `UNAVAILABLE`.
+
+## Future Units
 
 ### Unit 7 - Risk Engine
 - Vulnerability assessment
