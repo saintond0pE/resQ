@@ -80,6 +80,17 @@ class WeatherRecordDB(Base):
     thermal_provenance = Column(JSON, nullable=True)
     thermal_metadata = Column(JSON, nullable=True)
 
+    # Human Heat-Risk calculations
+    risk_score = Column(Float, nullable=True, index=True)
+    risk_class = Column(String(50), nullable=True, index=True)
+    priority_level = Column(String(50), nullable=True, index=True)
+    hazard_score = Column(Float, nullable=True)
+    exposure_score = Column(Float, nullable=True)
+    vulnerability_score = Column(Float, nullable=True)
+    persistence_multiplier = Column(Float, nullable=True)
+    risk_drivers = Column(JSON, nullable=True)
+    risk_breakdown = Column(JSON, nullable=True)
+
 
 class RawWeatherResponseDB(Base):
     """Database model for raw API responses."""
@@ -104,8 +115,42 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 def init_db():
-    """Initialize database tables."""
+    """Initialize database tables and perform column auto-migrations."""
     Base.metadata.create_all(bind=engine)
+    
+    # Auto-migrate columns if SQLite table already existed from earlier units
+    if "sqlite" in settings.DATABASE_URL:
+        with engine.connect() as conn:
+            result = conn.exec_driver_sql("PRAGMA table_info(weather_records)")
+            existing_cols = {row[1] for row in result.fetchall()}
+            
+            new_columns = {
+                "heat_index": "FLOAT",
+                "heat_index_status": "VARCHAR(50)",
+                "wbgt": "FLOAT",
+                "wbgt_status": "VARCHAR(50)",
+                "utci": "FLOAT",
+                "utci_status": "VARCHAR(50)",
+                "mrt": "FLOAT",
+                "mrt_status": "VARCHAR(50)",
+                "thermal_classification": "VARCHAR(50)",
+                "thermal_provenance": "JSON",
+                "thermal_metadata": "JSON",
+                "risk_score": "FLOAT",
+                "risk_class": "VARCHAR(50)",
+                "priority_level": "VARCHAR(50)",
+                "hazard_score": "FLOAT",
+                "exposure_score": "FLOAT",
+                "vulnerability_score": "FLOAT",
+                "persistence_multiplier": "FLOAT",
+                "risk_drivers": "JSON",
+                "risk_breakdown": "JSON"
+            }
+            
+            for col_name, col_type in new_columns.items():
+                if col_name not in existing_cols:
+                    conn.exec_driver_sql(f"ALTER TABLE weather_records ADD COLUMN {col_name} {col_type}")
+            conn.commit()
 
 
 @contextmanager
@@ -220,7 +265,16 @@ def save_weather_record(record: dict, session: Session, skip_duplicates: bool = 
         mrt_status=record.get('mrt_status'),
         thermal_classification=record.get('thermal_classification'),
         thermal_provenance=record.get('thermal_provenance'),
-        thermal_metadata=record.get('thermal_metadata')
+        thermal_metadata=record.get('thermal_metadata'),
+        risk_score=record.get('risk_score'),
+        risk_class=record.get('risk_class'),
+        priority_level=record.get('priority_level'),
+        hazard_score=record.get('hazard_score'),
+        exposure_score=record.get('exposure_score'),
+        vulnerability_score=record.get('vulnerability_score'),
+        persistence_multiplier=record.get('persistence_multiplier'),
+        risk_drivers=record.get('risk_drivers'),
+        risk_breakdown=record.get('risk_breakdown')
     )
     session.add(db_record)
     session.flush()

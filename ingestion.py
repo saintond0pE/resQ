@@ -10,18 +10,26 @@ from models import RawWeatherResponse, CanonicalWeatherRecord
 from validation import WeatherValidator, ValidationStatus, classify_data_type, DataType
 from spatial import get_spatial_registry, initialize_test_registry, initialize_production_registry, SpatialAssociationStatus
 from thermal import ThermalStressEngine
+from risk import HumanRiskEngine
 
 
 class WeatherIngestionPipeline:
     """Pipeline for ingesting weather data from Open-Meteo."""
     
-    def __init__(self, enable_spatial: bool = False, use_production_boundaries: bool = False, enable_thermal: bool = False):
+    def __init__(
+        self,
+        enable_spatial: bool = False,
+        use_production_boundaries: bool = False,
+        enable_thermal: bool = False,
+        enable_risk: bool = False
+    ):
         self.client = OpenMeteoClient()
         self.parser = WeatherParser()
         self.validator = WeatherValidator()
         self.enable_spatial = enable_spatial
         self.use_production_boundaries = use_production_boundaries
         self.enable_thermal = enable_thermal
+        self.enable_risk = enable_risk
         self._db_initialized = False
         self._spatial_initialized = False
     
@@ -115,21 +123,49 @@ class WeatherIngestionPipeline:
             record_dict['raw_response'] = raw_response.response_data if save_raw else None
             record_dict.update(spatial_info)
             
-            # Perform thermal stress calculation if enabled
-            if self.enable_thermal:
+            # Perform thermal stress calculation if enabled or needed for risk
+            thermal_rec = None
+            if self.enable_thermal or self.enable_risk:
                 thermal_rec = ThermalStressEngine.calculate_from_weather_dict(record_dict)
+                if self.enable_thermal:
+                    record_dict.update({
+                        'heat_index': thermal_rec.heat_index.value if thermal_rec.heat_index else None,
+                        'heat_index_status': thermal_rec.heat_index.status.value if thermal_rec.heat_index else None,
+                        'wbgt': thermal_rec.wbgt.value if thermal_rec.wbgt else None,
+                        'wbgt_status': thermal_rec.wbgt.status.value if thermal_rec.wbgt else None,
+                        'utci': thermal_rec.utci.value if thermal_rec.utci else None,
+                        'utci_status': thermal_rec.utci.status.value if thermal_rec.utci else None,
+                        'mrt': thermal_rec.mrt.value if thermal_rec.mrt else None,
+                        'mrt_status': thermal_rec.mrt.status.value if thermal_rec.mrt else None,
+                        'thermal_classification': thermal_rec.overall_classification.value,
+                        'thermal_provenance': {k: v.value for k, v in thermal_rec.input_provenance.items()},
+                        'thermal_metadata': thermal_rec.calculation_metadata
+                    })
+            
+            # Perform human heat-risk calculation if enabled
+            if self.enable_risk and thermal_rec is not None:
+                nighttime_tmin = record.weather.daily_min_temperature
+                daily_tmax = record.weather.daily_max_temperature
+                risk_rec = HumanRiskEngine.evaluate_record(
+                    thermal_record=thermal_rec,
+                    nighttime_tmin_c=nighttime_tmin,
+                    daily_tmax_c=daily_tmax
+                )
                 record_dict.update({
-                    'heat_index': thermal_rec.heat_index.value if thermal_rec.heat_index else None,
-                    'heat_index_status': thermal_rec.heat_index.status.value if thermal_rec.heat_index else None,
-                    'wbgt': thermal_rec.wbgt.value if thermal_rec.wbgt else None,
-                    'wbgt_status': thermal_rec.wbgt.status.value if thermal_rec.wbgt else None,
-                    'utci': thermal_rec.utci.value if thermal_rec.utci else None,
-                    'utci_status': thermal_rec.utci.status.value if thermal_rec.utci else None,
-                    'mrt': thermal_rec.mrt.value if thermal_rec.mrt else None,
-                    'mrt_status': thermal_rec.mrt.status.value if thermal_rec.mrt else None,
-                    'thermal_classification': thermal_rec.overall_classification.value,
-                    'thermal_provenance': {k: v.value for k, v in thermal_rec.input_provenance.items()},
-                    'thermal_metadata': thermal_rec.calculation_metadata
+                    'risk_score': risk_rec.risk_score,
+                    'risk_class': risk_rec.risk_class.value,
+                    'priority_level': risk_rec.priority_level.value,
+                    'hazard_score': risk_rec.hazard.score,
+                    'exposure_score': risk_rec.exposure.score,
+                    'vulnerability_score': risk_rec.vulnerability.score,
+                    'persistence_multiplier': risk_rec.persistence.multiplier,
+                    'risk_drivers': risk_rec.primary_risk_drivers,
+                    'risk_breakdown': {
+                        'hazard': risk_rec.hazard.__dict__,
+                        'exposure': risk_rec.exposure.__dict__,
+                        'vulnerability': risk_rec.vulnerability.__dict__,
+                        'persistence': risk_rec.persistence.__dict__
+                    }
                 })
             
             validated_records.append(record_dict)

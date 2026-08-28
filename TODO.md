@@ -165,18 +165,34 @@
 - Open-Meteo current data is model-derived, so globe temperature ($T_g$) and Mean Radiant Temperature ($MRT$) are estimated via solar radiation heat balance models rather than direct physical sphere thermometer sensors.
 - UTCI is valid within $-50^\circ\text{C} \le T_a \le +50^\circ\text{C}$ and $-30^\circ\text{C} \le MRT - T_a \le +70^\circ\text{C}$. Out-of-bounds inputs return status `UNAVAILABLE`.
 
+## Unit 7 Status
+✅ COMPLETED - Human Heat-Risk Engine
+
+### Completed
+- Implemented `risk.py` with `HumanRiskEngine`, `HazardCalculator`, `ExposureCalculator`, `VulnerabilityCalculator`, and `PersistenceCalculator`
+- Implemented `district_profiles.py` providing demographic, occupational, and socioeconomic profiles with hierarchical fallback
+- Integrated risk evaluation into `WeatherIngestionPipeline` (`enable_risk=True` parameter)
+- Extended SQLite database schema (`WeatherRecordDB`) with risk scores, priority levels, drivers, and sub-score breakdowns
+- Implemented database auto-migration logic in `init_db()`
+- Implemented transparent, monotonic mathematical risk formulation ($R = H \times (0.40 + 0.60 \times (0.50 E + 0.50 V)) \times P$)
+- 12 comprehensive unit tests created and passing in `test_risk.py`
+- All 112 tests passing cleanly across the entire repository test suite
+
+### Known Limitations
+- District demographic and vulnerability profiles are based on Census 2011 administrative baselines and representative calibrations. Future units can ingest real-time dynamic micro-census or mobile population mobility layers.
+- Adaptive capacity infrastructure (cooling shelters, hospital beds) is supported as an extensible parameter but defaults gracefully when municipal data is unavailable.
+
 ## Future Units
 
-### Unit 7 - Risk Engine
-- Vulnerability assessment
-- Exposure analysis
-- Risk score computation
-- Alert threshold determination
+### Unit 8 - Explainability & Decision Support / Action Recommendations
+- Automated natural-language explainability synthesis from risk drivers
+- Sector-specific action recommendations (Citizens, Health authorities, Municipal corporations, Labor departments)
+- Dynamic alert thresholds
 
-### Unit 8 - GIS Visualization
+### Unit 9 - GIS Visualization & Dashboard
 - Map rendering capabilities
-- District-level risk visualization
-- Interactive dashboard
+- District-level choropleth risk visualization
+- Interactive temporal forecast slider & heatwave timeline
 
 ## Known Issues
 None identified yet

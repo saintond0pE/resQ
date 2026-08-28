@@ -479,6 +479,33 @@ Risk score alone is insufficient. Must explain WHY area is high risk (high tempe
 - 18 dedicated unit tests in `test_thermal.py` passing (covering valid indices, extreme heat, missing data, unit consistency, scientific sanity checks).
 - 100 total pytest test cases passing across the entire repository with 0 failures.
 
+## Unit 7 Implementation Decisions
+
+### Human Heat-Risk Engine Architecture
+- Created `risk.py` with `HumanRiskEngine`, `HazardCalculator`, `ExposureCalculator`, `VulnerabilityCalculator`, and `PersistenceCalculator`
+- Created `district_profiles.py` providing Census of India and National Sample Survey calibrated demographic, occupational, and socioeconomic baselines with hierarchical fallback (District ID -> District Name -> State Default -> National Baseline)
+- Extended `WeatherRecordDB` schema and `WeatherIngestionPipeline` (via `enable_risk=True` parameter) to evaluate and persist human heat-risk assessments and explainability drivers
+
+### Scientific Risk Methodology
+1. **Separation of Risk Components**:
+   - **Hazard ($H \in [0, 1]$)**: Evaluates daytime bioclimatic heat stress (UTCI, WBGT, Heat Index) plus nocturnal cooling recovery failure penalty ($T_{night} \ge 25^\circ\text{C}$).
+   - **Exposure ($E \in [0, 1]$)**: Normalized population density, outdoor & informal manual labor workforce proportion, and urban built-up density.
+   - **Vulnerability ($V \in [0, 1]$)**: Physiological age susceptibility (elderly $\ge 65$, children $< 5$) and socioeconomic vulnerability / tin-roof cooling deficit index.
+   - **Persistence ($P \in [1.0, 1.5]$)**: Duration multiplier compounding cumulative multi-hour and multi-day heatwave physiological fatigue.
+2. **Mathematical Risk Formulation**:
+   - $\text{Context Burden} = 0.50 \cdot E + 0.50 \cdot V$
+   - $\text{Base Risk} = H \times (0.40 + 0.60 \times \text{Context Burden})$
+   - $\text{Final Risk Score} = \min(100.0, 100.0 \times \text{Base Risk} \times P)$
+   - Monotonicity guarantee: $H = 0 \implies \text{Risk} = 0$; $\frac{\partial \text{Risk}}{\partial H} \ge 0, \frac{\partial \text{Risk}}{\partial E} \ge 0, \frac{\partial \text{Risk}}{\partial V} \ge 0, \frac{\partial \text{Risk}}{\partial P} \ge 0$.
+3. **Climatological Anomaly Handling**:
+   - Historical temperature departure ($T_{anomaly} = T_{max} - T_{normal}$) is tracked as contextual explainability metadata (`unusual_heat_flag`) rather than arbitrarily injecting unexplained additive score weights.
+4. **Explainability Drivers**:
+   - Every risk record automatically extracts the top 3-4 concrete human-readable risk drivers (e.g. severe thermal hazard, nocturnal cooling failure, high outdoor worker concentration, dense urban exposure).
+
+### Verification & Testing
+- 12 new dedicated unit tests in `test_risk.py` covering low/high exposure, extreme heat, multi-day persistence, zero hazard baseline, missing data fallbacks, anomaly flags, and monotonicity sensitivity.
+- All 112 pytest test cases passing across the entire repository test suite (Units 2–7).
+
 ### Frontend
 - Backend/data correctness first
 - Minimal UI changes only if absolutely required
