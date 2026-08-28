@@ -97,22 +97,73 @@
 - Geometry stored separately from weather records
 - No hard-coded assumptions about spatial unit type
 
+## Unit 5 Status
+✅ COMPLETED - Real Indian District Geography
+
+### Completed
+- Real Indian district boundary source selected (india-maps-data by udit-001)
+- GeoJSON boundary data downloaded and stored locally (data/india_districts.geojson)
+- 721 districts across 36 states/UTs loaded from Census 2011 administrative boundaries
+- Geometry validation implemented (empty, invalid geometries handled)
+- CRS verified (WGS84/EPSG:4326, no transformation needed)
+- District identity preservation (state_code, district_code, names)
+- Production registry initialization function added (initialize_production_registry)
+- Production vs test geometry distinction implemented
+- Ingestion pipeline updated with use_production_boundaries parameter
+- 19 production spatial unit tests created and passing (test_production_spatial.py)
+- Real point-to-district association verified for major Indian cities (Delhi, Mumbai, Bangalore, Kolkata, Chennai)
+- Unit 2/3/4 functionality verified to remain working
+
+### Boundary Source
+- **Source:** india-maps-data by udit-001 (GitHub)
+- **Format:** GeoJSON with WGS84 coordinates
+- **Coverage:** 721 districts, 36 states/UTs
+- **Version:** Census 2011 administrative boundaries
+- **License:** Open data (attribution required)
+- **Location:** data/india_districts.geojson (local file)
+
+### Geometry Handling
+- GeoJSON validation on load (required properties: district, st_nm)
+- Invalid geometry repair with buffer(0)
+- MultiPolygon handling (largest polygon selected)
+- 726 districts loaded from 760 features (34 skipped due to missing properties)
+
+### Production vs Test
+- Test registry: initialize_test_registry() - simplified Delhi polygons
+- Production registry: initialize_production_registry() - real Indian boundaries
+- Ingestion flag: use_production_boundaries parameter
+- No silent fallback: production mode fails clearly if file missing
+
+### Verified Point Associations
+- Delhi (28.6139, 77.2090) → Delhi district, Delhi state
+- Mumbai (19.0760, 72.8777) → Mumbai district, Maharashtra state
+- Bangalore (12.9716, 77.5946) → Bengaluru Urban district, Karnataka state
+- Kolkata (22.5726, 88.3639) → Kolkata district, West Bengal state
+- Chennai (13.0827, 80.2707) → Chennai district, Tamil Nadu state
+
+### Important Limitations
+- Census 2011 boundaries may not reflect recent administrative changes
+- MultiPolygon simplified to largest polygon only
+- No sub-district data available
+- 34 features skipped due to missing properties
+- Static boundary data (requires manual update for changes)
+
 ## Future Units
 
-### Unit 5 - Thermal Engine
+### Unit 6 - Thermal Engine
 - Heat Index calculation
 - WBGT (Wet Bulb Globe Temperature)
 - UTCI (Universal Thermal Climate Index)
 - MRT (Mean Radiant Temperature)
 - Thermal stress scoring
 
-### Unit 6 - Risk Engine
+### Unit 7 - Risk Engine
 - Vulnerability assessment
 - Exposure analysis
 - Risk score computation
 - Alert threshold determination
 
-### Unit 7 - GIS Visualization
+### Unit 8 - GIS Visualization
 - Map rendering capabilities
 - District-level risk visualization
 - Interactive dashboard

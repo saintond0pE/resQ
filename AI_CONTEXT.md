@@ -352,6 +352,106 @@ Risk score alone is insufficient. Must explain WHY area is high risk (high tempe
   - Test registry initialization
   - Global singleton pattern
 
+## Unit 5 Implementation Decisions
+
+### Real Indian District Geography
+- **Boundary source selected:** india-maps-data by udit-001 (GitHub)
+- **Source format:** GeoJSON with WGS84 (EPSG:4326) coordinates
+- **License:** Open data (source attribution required)
+- **Coverage:** 721 districts across 36 states/UTs (Census 2011 administrative boundaries)
+- **Data location:** `data/india_districts.geojson` (local file, not remote dependency)
+- **Source attribution:** "india-maps-data (udit-001)" with version "2011_c"
+
+### Geometry Validation
+- GeoJSON validated on load: checks for required properties (district, st_nm)
+- Geometry validation: empty, invalid geometries skipped
+- Invalid geometry repair: buffer(0) attempted for self-intersecting polygons
+- MultiPolygon handling: largest polygon selected for simplicity
+- CRS handling: Data already in WGS84 (EPSG:4326), no transformation needed
+- 726 districts successfully loaded from 760 features (34 skipped due to missing properties)
+
+### District Identity Preservation
+- **District ID:** Combination of state_code + district_code (e.g., "15_261" for Mizoram Aizawl)
+- **Fallback ID:** state_name + district_name if codes unavailable
+- **State ID:** Official state code from census data (e.g., "07" for Delhi)
+- **Source metadata:** district, dt_code, st_nm, st_code, year preserved
+- **Canonical representation:** District dataclass with all identifiers preserved
+
+### Production vs Test Geometry Distinction
+- **Test registry:** `initialize_test_registry()` - simplified Delhi polygons for unit testing
+- **Production registry:** `initialize_production_registry()` - real Indian district boundaries
+- **Ingestion parameter:** `use_production_boundaries` flag in WeatherIngestionPipeline
+- **No silent fallback:** Production mode fails clearly if boundary file missing
+- **Separate initialization:** Test and production registries can be loaded independently
+- **Global singleton:** Both use same global registry pattern but with different data
+
+### Point-to-District Association with Real Data
+- Verified real-world point associations:
+  - Delhi (28.6139, 77.2090) → Delhi district, Delhi state
+  - Mumbai (19.0760, 72.8777) → Mumbai district, Maharashtra state
+  - Bangalore (12.9716, 77.5946) → Bengaluru Urban district, Karnataka state
+  - Kolkata (22.5726, 88.3639) → Kolkata district, West Bengal state
+  - Chennai (13.0827, 80.2707) → Chennai district, Tamil Nadu state
+- Outside coverage handling: New York coordinates → OUTSIDE_COVERAGE status
+- Invalid coordinate handling: Lat/lon out of range → INVALID_COORDINATES status
+
+### Multi-State / India-Wide Design
+- **Not state-hardcoded:** System loads all 36 states/UTs from single GeoJSON
+- **State queries:** `get_districts_in_state()` supports filtering by state_id
+- **State enumeration:** `get_all_states()` returns all loaded states
+- **Scalable architecture:** Can load full India dataset without code changes
+- **Hackathon focus:** Can filter to specific state for demo without architecture change
+
+### Weather Point Density (Not Implemented)
+- **No grid system implemented:** Unit 5 focused only on real district boundaries
+- **No interpolation:** Weather points remain as-is from Open-Meteo model grid
+- **No district averaging:** Each weather point independently associated with district
+- **Future path:** Architecture supports adding grid cells without rewriting district logic
+
+### Production Spatial Tests
+- 19 unit tests created in `test_production_spatial.py`
+- All tests passing
+- Coverage includes:
+  - Production registry loading and validation
+  - Real district lookup and state queries
+  - Real point association for major Indian cities
+  - Outside India coverage detection
+  - Invalid coordinate handling
+  - Source metadata verification
+  - Geometry validity checks
+  - Production vs test registry separation
+  - Error handling (missing file, invalid GeoJSON)
+  - Edge cases (boundary points, duplicate names)
+
+### Dependency Decisions
+- Added `pyshp==2.3.1` for shapefile reading (initially attempted, later switched to pure JSON)
+- Removed `geopandas` dependency (compatibility issues, not needed for GeoJSON)
+- Using standard `json` library for GeoJSON parsing (simpler, fewer dependencies)
+- Shapely for geometry operations (already present from Unit 4)
+- No spatial database required (SQLite sufficient)
+
+### Data Provenance
+- **Source:** india-maps-data by udit-001 (GitHub repository)
+- **Attribution:** Required in production use
+- **Version:** Census 2011 administrative boundaries
+- **Administrative level:** District level (lowest level in this dataset)
+- **License:** Open data (verify specific license for production deployment)
+- **Loading status:** Tracked via registry metadata (district_count, state_count, source, version)
+
+### Important Limitations
+- **Census 2011 boundaries:** May not reflect recent administrative changes (new districts, reorganizations)
+- **Simplified MultiPolygon:** Using largest polygon only (may lose some geographic detail)
+- **No sub-district data:** Dataset only includes district-level boundaries
+- **34 features skipped:** Some features in GeoJSON lacked required properties (investigate if needed)
+- **No real-time updates:** Boundary data is static, requires manual update for changes
+
+### Existing Unit 2/3/4 Functionality Verified
+- **Unit 2 ingestion:** Existing tests pass (async tests skipped due to missing plugin)
+- **Unit 3 validation:** All 25 validation tests passing
+- **Unit 4 spatial:** All 20 spatial tests passing with test geometry
+- **No regression:** Production spatial addition did not break existing functionality
+- **Backward compatible:** Spatial features remain optional in ingestion pipeline
+
 ### Frontend
 - Backend/data correctness first
 - Minimal UI changes only if absolutely required

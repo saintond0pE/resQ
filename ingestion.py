@@ -8,17 +8,18 @@ from weather_parser import WeatherParser
 from database import init_db, get_db_session, save_weather_record, save_raw_response
 from models import RawWeatherResponse, CanonicalWeatherRecord
 from validation import WeatherValidator, ValidationStatus, classify_data_type, DataType
-from spatial import get_spatial_registry, initialize_test_registry, SpatialAssociationStatus
+from spatial import get_spatial_registry, initialize_test_registry, initialize_production_registry, SpatialAssociationStatus
 
 
 class WeatherIngestionPipeline:
     """Pipeline for ingesting weather data from Open-Meteo."""
     
-    def __init__(self, enable_spatial: bool = False):
+    def __init__(self, enable_spatial: bool = False, use_production_boundaries: bool = False):
         self.client = OpenMeteoClient()
         self.parser = WeatherParser()
         self.validator = WeatherValidator()
         self.enable_spatial = enable_spatial
+        self.use_production_boundaries = use_production_boundaries
         self._db_initialized = False
         self._spatial_initialized = False
     
@@ -31,7 +32,10 @@ class WeatherIngestionPipeline:
     def _ensure_spatial_initialized(self):
         """Initialize spatial registry if enabled and not already done."""
         if self.enable_spatial and not self._spatial_initialized:
-            initialize_test_registry()
+            if self.use_production_boundaries:
+                initialize_production_registry()
+            else:
+                initialize_test_registry()
             self._spatial_initialized = True
     
     async def ingest_location(

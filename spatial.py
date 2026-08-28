@@ -4,8 +4,9 @@ Handles point-to-district association and administrative boundary operations.
 """
 from typing import Optional, Dict, Any, List
 from enum import Enum
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Point, Polygon, MultiPolygon, shape
 from dataclasses import dataclass
+import json
 
 
 class SpatialAssociationStatus(str, Enum):
@@ -335,5 +336,121 @@ def initialize_test_registry() -> SpatialRegistry:
     ))
     
     registry.set_boundary_source("test_data", "1.0")
+    
+    return registry
+
+
+def initialize_production_registry(geojson_path: str = "data/india_districts.geojson") -> SpatialRegistry:
+    """
+    Initialize production registry with real Indian district boundaries from GeoJSON.
+    
+    This loads actual administrative boundary data for production use.
+    
+    Args:
+        geojson_path: Path to the GeoJSON file containing district boundaries
+    
+    Returns:
+        Initialized SpatialRegistry with real district data
+    
+    Raises:
+        FileNotFoundError: If GeoJSON file does not exist
+        ValueError: If GeoJSON is invalid or missing required fields
+    """
+    import sys
+    
+    registry = get_spatial_registry()
+    
+    # Clear existing districts
+    registry._districts.clear()
+    registry._districts_by_name.clear()
+    
+    # Read GeoJSON
+    try:
+        with open(geojson_path, 'r', encoding='utf-8') as f:
+            geojson_data = json.load(f)
+    except FileNotFoundError:
+        raise FileNotFoundError(f"Boundary data file not found: {geojson_path}")
+    except json.JSONDecodeError as e:
+        raise ValueError(f"Invalid GeoJSON file: {e}")
+    
+    features = geojson_data.get('features', [])
+    
+    if not features:
+        raise ValueError("GeoJSON contains no features")
+    
+    # Check for required properties
+    if features:
+        props = features[0].get('properties', {})
+        required_props = ['district', 'st_nm']
+        missing_props = [prop for prop in required_props if prop not in props]
+        if missing_props:
+            raise ValueError(f"Missing required properties: {missing_props}")
+    
+    # Load districts
+    loaded_count = 0
+    skipped_count = 0
+    
+    for idx, feature in enumerate(features):
+        try:
+            # Extract district info from properties
+            props = feature.get('properties', {})
+            district_name = props.get('district')
+            state_name = props.get('st_nm')
+            state_code = props.get('st_code', '')
+            district_code = props.get('dt_code', '')
+            year = props.get('year', '')
+            
+            if not district_name or not state_name:
+                skipped_count += 1
+                continue
+            
+            # Create district ID
+            if state_code and district_code:
+                district_id = f"{state_code}_{district_code}"
+            else:
+                district_id = f"{state_name}_{district_name}".replace(" ", "_")
+            
+            # Get geometry
+            geom_data = feature.get('geometry')
+            if geom_data is None:
+                skipped_count += 1
+                continue
+            
+            geom = shape(geom_data)
+            
+            # Validate geometry
+            if geom is None or geom.is_empty:
+                skipped_count += 1
+                continue
+            
+            if not geom.is_valid:
+                geom = geom.buffer(0)
+                if not geom.is_valid:
+                    skipped_count += 1
+                    continue
+            
+            # Convert to Polygon if MultiPolygon
+            if isinstance(geom, MultiPolygon):
+                geom = max(geom.geoms, key=lambda g: g.area)
+            
+            # Create district
+            district = District(
+                district_id=district_id,
+                district_name=district_name,
+                state_id=state_code if state_code else state_name[:2].upper(),
+                state_name=state_name,
+                geometry=geom,
+                source="india-maps-data (udit-001)",
+                source_version=year if year else "2011_c"
+            )
+            
+            registry.register_district(district)
+            loaded_count += 1
+            
+        except Exception:
+            skipped_count += 1
+    
+    # Set source metadata
+    registry.set_boundary_source("india-maps-data (udit-001)", "2011_c")
     
     return registry
