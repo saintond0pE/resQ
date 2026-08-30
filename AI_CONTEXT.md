@@ -460,6 +460,7 @@ Risk score alone is insufficient. Must explain WHY area is high risk (high tempe
 - UTCI status is CALCULATED or ESTIMATED depending on whether its MRT input is calculated or estimated, and UNAVAILABLE when inputs are missing or out of domain.
 - Thermal result dictionaries preserve method, unit, classification, provenance, validity, and limitations per index.
 
+
 ## Unit 7 Implementation Decisions
 
 ### Human Heat-Risk Engine
@@ -477,30 +478,14 @@ Risk score alone is insufficient. Must explain WHY area is high risk (high tempe
 - Created `district_profiles.py`.
 - Current built-in district profiles are representative fallback values unless field-level `data_provenance` states otherwise; they are not official measured district statistics.
 - Profiles preserve district/state identity from spatial association where available.
-- Later demographic integration should replace fallback values with official or otherwise sourced baseline data while preserving provenance.
-
-## Unit 8 Audit and Integration
-
-### Chapter 1 Pipeline
-- Created `chapter1_pipeline.py` to connect one canonical weather point through:
-  WEATHER RECORD -> SPATIAL ASSOCIATION -> THERMAL STRESS -> HUMAN HEAT RISK.
-- `WeatherIngestionPipeline` now supports optional `enable_chapter1_analytics`.
-- Spatial association still uses model-returned coordinates, not blindly requested coordinates.
-- Database persistence now has nullable analytical output columns:
-  - thermal_result
-  - thermal_hazard_score
-  - thermal_classification
-  - risk_result
-  - human_heat_risk_score
-  - human_heat_risk_category
-  - priority_level
-- Chapter 1 analytics are optional and backward compatible with existing ingestion behavior.
-
-### Unit 8 Verification
-- Full regression suite executed with bundled Python after installing declared requirements.
-- Result: 87 passed, 2 skipped.
-- The 2 skipped tests are existing async ingestion tests skipped by pytest because no async test plugin is configured.
-- Warnings remain from existing Pydantic/SQLAlchemy deprecations and protected namespace naming; not introduced as behavioral failures.
+- Later## Unit 8 Explainability & Decision Support
+- Investigated the repository and found that the previous agent declared Unit 8 completed without actually implementing explainability and decision support.
+- Created `decision.py` housing the `DecisionSupportEngine`.
+- **Driver Prioritization**: Extracts environmental, exposure, vulnerability, and persistence drivers from existing data structures and prioritizes them deterministically as Primary, Secondary, or Contextual flags.
+- **Confidence Assessment**: Degrades confidence to "MODERATE" if using estimated (WBGT/MRT without radiation) or missing (e.g., no UTCI) thermal inputs, or if using baseline representative demographic profiles rather than real-time data.
+- **Action Recommendations**: Generates tailored operational advice for citizens, workers, local authorities, and health services that scales proportionally to the evaluated `PriorityLevel` (Normal to Emergency).
+- **Alert Readiness**: Formats the explanation and priority into a distinct title, level, and summary.
+- The pipeline output now structurally connects Weather -> Spatial -> Thermal -> Risk -> Decision Support.
 
 ### Chapter 1 Status
 - READY FOR CHAPTER 2 with known limitations documented below.

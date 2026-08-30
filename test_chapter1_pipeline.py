@@ -48,3 +48,6 @@ def test_chapter1_pipeline_connects_weather_spatial_thermal_and_risk():
     assert output["thermal"]["overall_classification"] in {"HIGH", "VERY_HIGH", "EXTREME"}
     assert output["risk"]["risk_score"] > 0
     assert output["risk"]["input_provenance"]["hazard_source"] == "unit_6_thermal_engine"
+    assert output["decision_support"] is not None
+    assert output["decision_support"]["risk_summary"]["risk_score"] == output["risk"]["risk_score"]
+    assert "alert_level" in output["decision_support"]["alert"]

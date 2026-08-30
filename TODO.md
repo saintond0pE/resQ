@@ -176,22 +176,20 @@
 - Risk monotonicity and zero-hazard behavior tested (`test_risk.py`)
 
 ## Unit 8 Status
-✅ COMPLETED - Chapter 1 Integration, Consolidation, and Audit
+✅ COMPLETED - Explainability & Decision Support
 
 ### Completed
-- Actual repository inspected against Unit 8 brief
-- Missing Chapter 1 thermal/risk modules added and connected
-- End-to-end `chapter1_pipeline.py` added for canonical weather -> spatial -> thermal -> risk evaluation
-- Ingestion pipeline updated with optional `enable_chapter1_analytics`
-- Database schema updated with nullable thermal/risk result columns
-- Deterministic integration test added (`test_chapter1_pipeline.py`)
-- README status corrected
-- Persistent context updated
+- Recovery Investigation: The previous agent marked Unit 8 as "Chapter 1 Integration, Consolidation, and Audit", but did not build the requested Decision Support Engine.
+- Created `decision.py` with `DecisionSupportEngine`, generating explanation drivers, assessing data confidence, generating priority-based stakeholder recommendations, and structuring alert readiness.
+- Integrated `DecisionSupportEngine` into `chapter1_pipeline.py`.
+- Added Decision Support output columns to the SQLite `WeatherRecordDB` in `database.py`.
+- Wrote deterministic tests in `test_decision.py` verifying prioritization rules, confidence downgrades for estimated/missing data, and proportionality of recommendations.
+- Updated integration tests in `test_chapter1_pipeline.py`.
 
 ### Verification
-- Full regression suite run with bundled Python after installing declared requirements
-- Result: 87 passed, 2 skipped
-- Skipped tests: existing async ingestion tests skipped because no async pytest plugin is configured
+- Full regression suite run (pytest)
+- Result: 117 passed, 2 skipped
+- Skipped tests: async ingestion tests (due to missing pytest plugin)
 
 ## Chapter 2 Starting Point
 

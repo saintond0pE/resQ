@@ -75,6 +75,11 @@ class WeatherRecordDB(Base):
     human_heat_risk_score = Column(Float, nullable=True)
     human_heat_risk_category = Column(String(50), nullable=True, index=True)
     priority_level = Column(String(50), nullable=True, index=True)
+    
+    # Decision support outputs
+    decision_support_summary = Column(JSON, nullable=True)
+    alert_level = Column(String(50), nullable=True, index=True)
+    primary_drivers = Column(JSON, nullable=True)
 
 
 class RawWeatherResponseDB(Base):
@@ -212,7 +217,10 @@ def save_weather_record(record: dict, session: Session, skip_duplicates: bool = 
         risk_result=record.get('risk_result'),
         human_heat_risk_score=record.get('human_heat_risk_score'),
         human_heat_risk_category=record.get('human_heat_risk_category'),
-        priority_level=record.get('priority_level')
+        priority_level=record.get('priority_level'),
+        decision_support_summary=record.get('decision_support_summary'),
+        alert_level=record.get('alert_level'),
+        primary_drivers=record.get('primary_drivers')
     )
     session.add(db_record)
     session.flush()

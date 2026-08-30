@@ -8,6 +8,7 @@ from models import CanonicalWeatherRecord
 from risk import HumanRiskEngine, HumanRiskRecord
 from spatial import SpatialAssociation
 from thermal import ThermalStressEngine, ThermalStressRecord
+from decision import DecisionSupportEngine, DecisionSupportRecord
 
 
 @dataclass
@@ -17,6 +18,7 @@ class Chapter1Result:
     spatial_association: Optional[SpatialAssociation]
     thermal: ThermalStressRecord
     risk: HumanRiskRecord
+    decision_support: Optional[DecisionSupportRecord] = None
 
     def to_dict(self) -> Dict[str, Any]:
         spatial = None
@@ -35,6 +37,7 @@ class Chapter1Result:
             "spatial_association": spatial,
             "thermal": self.thermal.to_dict(),
             "risk": self.risk.to_dict(),
+            "decision_support": self.decision_support.to_dict() if self.decision_support else None
         }
 
 
@@ -44,6 +47,7 @@ class Chapter1Pipeline:
     def __init__(self):
         self.thermal_engine = ThermalStressEngine
         self.risk_engine = HumanRiskEngine
+        self.decision_engine = DecisionSupportEngine
 
     def evaluate(
         self,
@@ -65,4 +69,6 @@ class Chapter1Pipeline:
             thermal_record=thermal,
             consecutive_hours=persistence_hours,
         )
-        return Chapter1Result(record, spatial_association, thermal, risk)
+        decision = self.decision_engine.evaluate(risk, thermal)
+        
+        return Chapter1Result(record, spatial_association, thermal, risk, decision)
