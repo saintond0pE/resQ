@@ -192,6 +192,8 @@ class WeatherParser:
         location, returned_location = self._parse_location(raw_response)
         
         # Create metadata
+        # generationtime_ms is Open-Meteo API processing duration (milliseconds),
+        # not NWP model-run time or forecast initialization time.
         model_info_value = response_data.get('generationtime_ms')
         if model_info_value is not None:
             model_info_value = str(model_info_value)

@@ -478,7 +478,8 @@ Risk score alone is insufficient. Must explain WHY area is high risk (high tempe
 - Created `district_profiles.py`.
 - Current built-in district profiles are representative fallback values unless field-level `data_provenance` states otherwise; they are not official measured district statistics.
 - Profiles preserve district/state identity from spatial association where available.
-- Later## Unit 8 Explainability & Decision Support
+
+## Unit 8 Explainability & Decision Support
 - Investigated the repository and found that the previous agent declared Unit 8 completed without actually implementing explainability and decision support.
 - Created `decision.py` housing the `DecisionSupportEngine`.
 - **Driver Prioritization**: Extracts environmental, exposure, vulnerability, and persistence drivers from existing data structures and prioritizes them deterministically as Primary, Secondary, or Contextual flags.
@@ -503,6 +504,68 @@ Risk score alone is insufficient. Must explain WHY area is high risk (high tempe
 - Backend/data correctness first
 - Minimal UI changes only if absolutely required
 - NOT implemented in Chapter 1
+
+## Chapter 2 Unit 1 — Forecast Intelligence Data Foundation
+
+### Investigation (Open-Meteo Forecast API, live response checked)
+Official endpoint: `https://api.open-meteo.com/v1/forecast`
+
+**Available in the actual JSON response:**
+- `latitude` / `longitude` — returned model-grid coordinates (may differ from requested)
+- `elevation`
+- `generationtime_ms` — API **server processing duration in milliseconds**, not NWP generation time
+- `utc_offset_seconds`, `timezone`, `timezone_abbreviation`
+- `hourly.time` — forecast **valid** timestamps (ISO-8601; typically start at 00:00 UTC of the current day)
+- hourly/daily weather variable arrays
+- Client-side `retrieved_at` (set by resQ at request time)
+
+**Not available in the Forecast API response (do not invent):**
+- NWP model-run ID
+- forecast initialization / reference time
+- forecast generation timestamp
+- revision identity for a given valid time
+- which stitched model run produced each hourly step
+
+Open-Meteo documents that the Forecast API **stitches successive model runs** into a continuous series. Official run identity exists on other products (Model Updates `last_run_initialisation_time`, Single Runs API `&run=`), which this unit does **not** call.
+
+Default client horizon remains `forecast_days = min(7, ceil(forecast_hours/24))` (MVP 120 hours → 5 calendar days). Live `forecast_days=5` returned 120 hourly steps from 00:00 UTC today through the last hour of day 4. Hours before retrieval are included; they are not dropped.
+
+### Lineage decision: CASE B — retrieval lineage
+- `forecast_lineage_type = RETRIEVAL`
+- Snapshot identity: `retr:{source}:{retrieved_at_iso}:{returned_lat}:{returned_lon}`
+- Retrieval lineage is **not** model-run identity
+- Do not label `retrieved_at` or `generationtime_ms` as forecast generation time
+- Existing `WeatherMetadata.model_info` still stores `generationtime_ms` as a string for backward compatibility; treat it as API latency metadata only
+
+### Duplicate detection change
+Previous identity: location + `forecast_valid_at` + source (collapsed later retrievals of the same valid time).
+Current identity: that set plus `forecast_snapshot_id` (or `retrieved_at` if snapshot id is absent).
+Same valid time from a later retrieval is a new snapshot, not a duplicate.
+
+### Architecture
+- Module: `forecast.py` (no separate analysis/alert layer)
+- `ForecastSnapshot`: what the system knew from this source at this retrieval time for **one weather point**
+- `ForecastSequence`: chronological valid times for that snapshot
+- Sequences are keyed by weather point (returned coordinates), not by district
+- Gaps are flagged; missing hours are **not** interpolated
+- SQLite additive columns: `forecast_snapshot_id`, `forecast_horizon_hours`, `forecast_lineage_type`
+- Existing rows kept; `migrate_schema()` ALTERs missing columns
+
+### Horizon
+`forecast_horizon_hours = (forecast_valid_at - retrieved_at)` in hours. Negative values mean valid time is before retrieval (common for Open-Meteo 00:00-today hours) and are flagged as `VALID_BEFORE_RETRIEVAL`, not deleted.
+
+## Durable Limitations (must not silently disappear)
+1. Open-Meteo current and forecast values are **MODEL_DERIVED**, not station observations.
+2. Production boundaries use **Census 2011** district geometry and may not reflect recent district changes.
+3. District vulnerability/exposure profiles are **representative fallbacks** unless field-level provenance says otherwise.
+4. WBGT and some MRT paths are **ESTIMATED**, not black-globe measurements. Keep CALCULATED / ESTIMATED / MODEL_DERIVED / UNAVAILABLE distinct.
+5. Current vs forecast `data_type` uses a **1-hour timestamp proximity heuristic**. It is not forecast lineage. Unit 1 retrieval snapshots are the lineage model; the heuristic remains for Chapter 1 classification only.
+6. Duplicate detection now uses retrieval lineage. It still does **not** identify official NWP runs.
+7. **No full grid sampling.** District → multiple weather points → point sequences. District aggregation is future work.
+8. **No live adaptive capacity** (hospitals, shelters, emergency load). Do not fabricate it.
+9. `generationtime_ms` is not a model-run timestamp.
+10. MultiPolygon district geometry is simplified to the largest polygon in the current loader.
+11. UTCI depends on valid input domains and inherits MRT calculation/estimation limitations.
 
 ## Repository Safety
 - Preserve existing functionality

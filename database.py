@@ -3,7 +3,7 @@ Database layer for resQ Heatwave Early Warning System.
 """
 from datetime import datetime
 from typing import Optional
-from sqlalchemy import create_engine, Column, String, Float, DateTime, Integer, Text, JSON
+from sqlalchemy import create_engine, Column, String, Float, DateTime, Integer, Text, JSON, inspect, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 from contextlib import contextmanager
@@ -26,6 +26,11 @@ class WeatherRecordDB(Base):
     # Time
     forecast_valid_at = Column(DateTime, nullable=False, index=True)
     retrieved_at = Column(DateTime, nullable=False, index=True)
+
+    # Forecast intelligence (Chapter 2 Unit 1) — retrieval lineage, not model-run identity
+    forecast_snapshot_id = Column(String(200), nullable=True, index=True)
+    forecast_horizon_hours = Column(Float, nullable=True)
+    forecast_lineage_type = Column(String(50), nullable=True, default="RETRIEVAL")
     
     # Weather Data
     temperature = Column(Float, nullable=True)
@@ -104,9 +109,29 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
+def _ensure_column(table_name: str, column_name: str, ddl: str) -> None:
+    """Add a column if it does not already exist (SQLite-safe)."""
+    inspector = inspect(engine)
+    if table_name not in inspector.get_table_names():
+        return
+    existing = {column["name"] for column in inspector.get_columns(table_name)}
+    if column_name in existing:
+        return
+    with engine.begin() as connection:
+        connection.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {ddl}"))
+
+
+def migrate_schema():
+    """Apply additive schema changes without deleting existing records."""
+    _ensure_column("weather_records", "forecast_snapshot_id", "VARCHAR(200)")
+    _ensure_column("weather_records", "forecast_horizon_hours", "FLOAT")
+    _ensure_column("weather_records", "forecast_lineage_type", "VARCHAR(50)")
+
+
 def init_db():
-    """Initialize database tables."""
+    """Initialize database tables and apply additive migrations."""
     Base.metadata.create_all(bind=engine)
+    migrate_schema()
 
 
 @contextmanager
@@ -128,28 +153,29 @@ def check_duplicate_exists(
     longitude: float,
     forecast_valid_at: datetime,
     source: str,
-    session: Session
+    session: Session,
+    retrieved_at: Optional[datetime] = None,
+    forecast_snapshot_id: Optional[str] = None,
 ) -> bool:
     """
     Check if a duplicate weather record already exists.
-    
-    Args:
-        latitude: Location latitude
-        longitude: Location longitude
-        forecast_valid_at: Forecast valid time
-        source: Data source
-        session: Database session
-    
-    Returns:
-        True if duplicate exists, False otherwise
+
+    Duplicate identity is retrieval lineage:
+    location + forecast_valid_at + source + (snapshot_id or retrieved_at)
+
+    The same valid time from a later retrieval is NOT a duplicate.
     """
-    existing = session.query(WeatherRecordDB).filter(
+    query = session.query(WeatherRecordDB).filter(
         WeatherRecordDB.latitude == latitude,
         WeatherRecordDB.longitude == longitude,
         WeatherRecordDB.forecast_valid_at == forecast_valid_at,
         WeatherRecordDB.source == source
-    ).first()
-    
+    )
+    if forecast_snapshot_id:
+        query = query.filter(WeatherRecordDB.forecast_snapshot_id == forecast_snapshot_id)
+    elif retrieved_at is not None:
+        query = query.filter(WeatherRecordDB.retrieved_at == retrieved_at)
+    existing = query.first()
     return existing is not None
 
 
@@ -172,7 +198,15 @@ def save_weather_record(record: dict, session: Session, skip_duplicates: bool = 
         forecast_valid_at = record['forecast_valid_at']
         source = record['metadata']['source']
         
-        if check_duplicate_exists(latitude, longitude, forecast_valid_at, source, session):
+        if check_duplicate_exists(
+            latitude,
+            longitude,
+            forecast_valid_at,
+            source,
+            session,
+            retrieved_at=record.get("retrieved_at"),
+            forecast_snapshot_id=record.get("forecast_snapshot_id"),
+        ):
             return None
     
     db_record = WeatherRecordDB(
@@ -181,6 +215,9 @@ def save_weather_record(record: dict, session: Session, skip_duplicates: bool = 
         source_location_id=record['location'].get('source_location_id'),
         forecast_valid_at=record['forecast_valid_at'],
         retrieved_at=record['retrieved_at'],
+        forecast_snapshot_id=record.get('forecast_snapshot_id'),
+        forecast_horizon_hours=record.get('forecast_horizon_hours'),
+        forecast_lineage_type=record.get('forecast_lineage_type', 'RETRIEVAL'),
         temperature=record['weather'].get('temperature'),
         relative_humidity=record['weather'].get('relative_humidity'),
         wind_speed=record['weather'].get('wind_speed'),

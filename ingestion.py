@@ -10,6 +10,7 @@ from models import RawWeatherResponse, CanonicalWeatherRecord
 from validation import WeatherValidator, ValidationStatus, classify_data_type, DataType
 from spatial import get_spatial_registry, initialize_test_registry, initialize_production_registry, SpatialAssociationStatus
 from chapter1_pipeline import Chapter1Pipeline
+from forecast import annotate_forecast_metadata
 
 
 class WeatherIngestionPipeline:
@@ -121,6 +122,7 @@ class WeatherIngestionPipeline:
             record_dict['data_type'] = data_type.value
             record_dict['raw_response'] = raw_response.response_data if save_raw else None
             record_dict.update(spatial_info)
+            annotate_forecast_metadata(record_dict)
 
             if self.enable_chapter1_analytics:
                 chapter1_result = self.chapter1_pipeline.evaluate(record, spatial_assoc)

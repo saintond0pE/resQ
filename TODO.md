@@ -191,17 +191,33 @@
 - Result: 117 passed, 2 skipped
 - Skipped tests: async ingestion tests (due to missing pytest plugin)
 
+## Chapter 2 Unit 1 Status
+✅ COMPLETED - Forecast Intelligence Data Foundation
+
+### Completed
+- Inspected Open-Meteo Forecast API response: no model-run / initialization / generation identity
+- `generationtime_ms` documented as API processing duration, not forecast generation time
+- Retrieval-lineage snapshot model implemented in `forecast.py` (`ForecastSnapshot`, `ForecastSequence`)
+- Forecast valid time kept distinct from retrieval time; horizon hours computed from both
+- Duplicate detection updated so later retrievals of the same valid time are not collapsed
+- Additive SQLite columns: `forecast_snapshot_id`, `forecast_horizon_hours`, `forecast_lineage_type`
+- Sequence quality checks flag gaps, duplicates, mixed source/location, invalid timestamps; no interpolation
+- Tests in `test_forecast.py`
+
+### Lineage decision
+CASE B: retrieval lineage only. Retrieval lineage is not NWP model-run identity.
+
 ## Chapter 2 Starting Point
 
-### Recommended Next Unit - Forecast Risk Aggregation
-- Aggregate hourly Chapter 1 outputs into district-level 3-5 day risk windows
-- Identify peak risk time, duration, and worsening trends
-- Preserve weather, thermal, risk, spatial, and profile provenance in aggregated results
-- Keep outputs backend/data-first before building UI
+### Recommended Next Unit — Point-level forecast temporal analysis
+- Detect rising heat risk, predicted peak valid time, persistence duration, and nighttime recovery failure on forecast sequences
+- Operate per weather point (not district aggregation yet)
+- Use retrieval snapshots so revised forecasts can be compared later
+- Do not generate alerts, ML predictions, or grids
 
 ### Later Units
+- District-level aggregation of point forecast sequences
 - Historical climatology and anomaly context
-- Explainability and recommended actions
 - Alert threshold policy
 - GIS visualization/dashboard
 - Citizen and authority interfaces
@@ -211,7 +227,12 @@
 - WBGT and some MRT paths are estimates because measured globe/radiant inputs are unavailable.
 - Built-in district vulnerability/exposure profiles are representative fallbacks unless field-level provenance says otherwise.
 - Existing async ingestion tests are skipped unless an async pytest plugin is configured.
+- Open-Meteo Forecast API does not expose model-run identity; retrieval snapshots are not official run IDs.
+- Open-Meteo hourly series typically includes hours from 00:00 UTC of the current day (valid time may precede retrieval).
+- `WeatherMetadata.model_info` currently stores `generationtime_ms` (API latency), not a model name or run time.
 
 ## Technical Debt
 - Existing Pydantic/SQLAlchemy deprecation warnings remain.
 - Production district loader simplifies MultiPolygon geometries to the largest polygon.
+- Additive SQLite migration does not create indexes on newly added columns for already-existing databases.
+

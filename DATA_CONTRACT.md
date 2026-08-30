@@ -87,6 +87,9 @@ Unit 1 - Verified Data Contract
 - `retrieved_at` - The timestamp when data was fetched from the API
 - **Important:** These two fields must remain distinct
 - **Constraint:** Do NOT invent `forecast_generated_at` unless real source field provides it
+- **Open-Meteo:** `generationtime_ms` is API processing duration (ms), not forecast generation or model-run time
+- **Lineage (Chapter 2 Unit 1):** `forecast_lineage_type=RETRIEVAL`; snapshot id is retrieval lineage, not NWP run identity
+- **Horizon:** `forecast_horizon_hours = (forecast_valid_at - retrieved_at)`; may be negative for hours before retrieval
 
 ## Space Handling
 
@@ -161,6 +164,8 @@ metadata:
 ### Forecast Horizon
 - **Minimum:** 3-5 days
 - **Requirement:** Support multi-day forecasts for thermal calculations
+- **Open-Meteo Forecast API:** Hourly series typically starts at 00:00 UTC of the current day for `forecast_days=N` (N calendar days), so some valid times precede retrieval
+- **Revisions:** The Forecast API does not identify which model run produced a valid time; preserve separate retrieval snapshots instead
 
 ## Validation Requirements (Unit 3)
 
@@ -205,3 +210,7 @@ metadata:
 - Update this document only when implementation reveals necessary corrections
 - Document rationale for any changes
 - Maintain backward compatibility where possible
+
+### Version History (continued)
+- **Chapter 2 Unit 1:** Documented Open-Meteo metadata limits; added retrieval-lineage snapshot fields; duplicate identity includes retrieval snapshot so revised forecasts are not collapsed
+
