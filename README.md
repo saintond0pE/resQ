@@ -60,7 +60,15 @@ The system is organized into multiple components:
 ## Current Status
 
 **Unit 1:** ✅ Data Source Investigation - COMPLETED
-**Unit 2:** 🔄 Weather Data Ingestion - IN PROGRESS
+**Unit 2:** ✅ Weather Data Ingestion - COMPLETED
+**Unit 3:** ✅ Validation - COMPLETED
+**Unit 4:** ✅ Spatial Foundation - COMPLETED
+**Unit 5:** ✅ Real Indian District Boundaries - COMPLETED
+**Unit 6:** ✅ Thermal Stress Engine - COMPLETED
+**Unit 7:** ✅ Human Heat-Risk Engine - COMPLETED
+**Unit 8:** ✅ Chapter 1 Integration Audit - COMPLETED
+
+Chapter 1 is ready as a backend/data-first human heat-risk decision-support foundation. UTCI is calculated only when inputs are available and in domain, and current built-in district vulnerability profiles are representative fallbacks unless field-level provenance says otherwise.
 
 ## Development
 

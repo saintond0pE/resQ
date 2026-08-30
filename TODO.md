@@ -126,7 +126,7 @@
 - GeoJSON validation on load (required properties: district, st_nm)
 - Invalid geometry repair with buffer(0)
 - MultiPolygon handling (largest polygon selected)
-- 726 districts loaded from 760 features (34 skipped due to missing properties)
+- 721 unique districts registered from 760 features: 726 eligible, 34 skipped due to missing properties, 5 duplicate IDs collapsed
 
 ### Production vs Test
 - Test registry: initialize_test_registry() - simplified Delhi polygons
@@ -148,54 +148,72 @@
 - 34 features skipped due to missing properties
 - Static boundary data (requires manual update for changes)
 
+## Future Units
+
 ## Unit 6 Status
 ✅ COMPLETED - Thermal Stress Engine
 
 ### Completed
-- Implemented `thermal.py` with `ThermalStressEngine`, `HeatIndexCalculator`, `WBGTCalculator`, `UTCICalculator`, and `MRTCalculator`
-- Integrated `ThermalStressEngine` into `WeatherIngestionPipeline` (`enable_thermal` flag)
-- Extended SQLite database schema (`WeatherRecordDB`) to persist thermal calculation results and provenance
-- Defined input provenance taxonomy: `OBSERVED`, `MODEL_DERIVED`, `CALCULATED`, `ESTIMATED`, `UNAVAILABLE`
-- Defined calculation status taxonomy: `CALCULATED`, `ESTIMATED`, `UNAVAILABLE`
-- Created product-level unified classification (`LOW`, `MODERATE`, `HIGH`, `VERY_HIGH`, `EXTREME`)
-- 18 comprehensive unit tests created and passing in `test_thermal.py`
-- All 100 tests passing cleanly across the entire repository test suite
-
-### Known Limitations
-- Open-Meteo current data is model-derived, so globe temperature ($T_g$) and Mean Radiant Temperature ($MRT$) are estimated via solar radiation heat balance models rather than direct physical sphere thermometer sensors.
-- UTCI is valid within $-50^\circ\text{C} \le T_a \le +50^\circ\text{C}$ and $-30^\circ\text{C} \le MRT - T_a \le +70^\circ\text{C}$. Out-of-bounds inputs return status `UNAVAILABLE`.
+- Thermal stress engine implemented in `thermal.py`
+- Heat Index calculated with NWS Rothfusz/Steadman formulation where valid
+- WBGT screening estimate implemented with explicit estimated provenance
+- MRT radiation-adjusted calculation/estimate implemented with explicit status
+- UTCI calculated when inputs are available and in domain, using `pythermalcomfort` when installed and operational polynomial fallback otherwise
+- Missing inputs remain unavailable rather than becoming fake values
+- Thermal hazard score, classification, drivers, methods, units, provenance, and limitations exposed in structured output
+- Focused thermal tests created and passing (`test_thermal.py`)
 
 ## Unit 7 Status
 ✅ COMPLETED - Human Heat-Risk Engine
 
 ### Completed
-- Implemented `risk.py` with `HumanRiskEngine`, `HazardCalculator`, `ExposureCalculator`, `VulnerabilityCalculator`, and `PersistenceCalculator`
-- Implemented `district_profiles.py` providing demographic, occupational, and socioeconomic profiles with hierarchical fallback
-- Integrated risk evaluation into `WeatherIngestionPipeline` (`enable_risk=True` parameter)
-- Extended SQLite database schema (`WeatherRecordDB`) with risk scores, priority levels, drivers, and sub-score breakdowns
-- Implemented database auto-migration logic in `init_db()`
-- Implemented transparent, monotonic mathematical risk formulation ($R = H \times (0.40 + 0.60 \times (0.50 E + 0.50 V)) \times P$)
-- 12 comprehensive unit tests created and passing in `test_risk.py`
-- All 112 tests passing cleanly across the entire repository test suite
+- Human risk engine implemented in `risk.py`
+- District profile fallback registry implemented in `district_profiles.py`
+- Risk combines thermal hazard, exposure, vulnerability, and persistence
+- Final human heat-risk score bounded to 0-100
+- Category, authority priority level, component scores, drivers, and profile provenance exposed
+- Built-in district fallback data clearly marked through `data_provenance`, not treated as official statistics
+- Risk monotonicity and zero-hazard behavior tested (`test_risk.py`)
 
-### Known Limitations
-- District demographic and vulnerability profiles are based on Census 2011 administrative baselines and representative calibrations. Future units can ingest real-time dynamic micro-census or mobile population mobility layers.
-- Adaptive capacity infrastructure (cooling shelters, hospital beds) is supported as an extensible parameter but defaults gracefully when municipal data is unavailable.
+## Unit 8 Status
+✅ COMPLETED - Chapter 1 Integration, Consolidation, and Audit
 
-## Future Units
+### Completed
+- Actual repository inspected against Unit 8 brief
+- Missing Chapter 1 thermal/risk modules added and connected
+- End-to-end `chapter1_pipeline.py` added for canonical weather -> spatial -> thermal -> risk evaluation
+- Ingestion pipeline updated with optional `enable_chapter1_analytics`
+- Database schema updated with nullable thermal/risk result columns
+- Deterministic integration test added (`test_chapter1_pipeline.py`)
+- README status corrected
+- Persistent context updated
 
-### Unit 8 - Explainability & Decision Support / Action Recommendations
-- Automated natural-language explainability synthesis from risk drivers
-- Sector-specific action recommendations (Citizens, Health authorities, Municipal corporations, Labor departments)
-- Dynamic alert thresholds
+### Verification
+- Full regression suite run with bundled Python after installing declared requirements
+- Result: 87 passed, 2 skipped
+- Skipped tests: existing async ingestion tests skipped because no async pytest plugin is configured
 
-### Unit 9 - GIS Visualization & Dashboard
-- Map rendering capabilities
-- District-level choropleth risk visualization
-- Interactive temporal forecast slider & heatwave timeline
+## Chapter 2 Starting Point
+
+### Recommended Next Unit - Forecast Risk Aggregation
+- Aggregate hourly Chapter 1 outputs into district-level 3-5 day risk windows
+- Identify peak risk time, duration, and worsening trends
+- Preserve weather, thermal, risk, spatial, and profile provenance in aggregated results
+- Keep outputs backend/data-first before building UI
+
+### Later Units
+- Historical climatology and anomaly context
+- Explainability and recommended actions
+- Alert threshold policy
+- GIS visualization/dashboard
+- Citizen and authority interfaces
 
 ## Known Issues
-None identified yet
+- UTCI depends on valid input domains and inherits MRT calculation/estimation limitations.
+- WBGT and some MRT paths are estimates because measured globe/radiant inputs are unavailable.
+- Built-in district vulnerability/exposure profiles are representative fallbacks unless field-level provenance says otherwise.
+- Existing async ingestion tests are skipped unless an async pytest plugin is configured.
 
 ## Technical Debt
-None identified yet
+- Existing Pydantic/SQLAlchemy deprecation warnings remain.
+- Production district loader simplifies MultiPolygon geometries to the largest polygon.

@@ -9,8 +9,7 @@ from database import init_db, get_db_session, save_weather_record, save_raw_resp
 from models import RawWeatherResponse, CanonicalWeatherRecord
 from validation import WeatherValidator, ValidationStatus, classify_data_type, DataType
 from spatial import get_spatial_registry, initialize_test_registry, initialize_production_registry, SpatialAssociationStatus
-from thermal import ThermalStressEngine
-from risk import HumanRiskEngine
+from chapter1_pipeline import Chapter1Pipeline
 
 
 class WeatherIngestionPipeline:
@@ -20,16 +19,15 @@ class WeatherIngestionPipeline:
         self,
         enable_spatial: bool = False,
         use_production_boundaries: bool = False,
-        enable_thermal: bool = False,
-        enable_risk: bool = False
+        enable_chapter1_analytics: bool = False
     ):
         self.client = OpenMeteoClient()
         self.parser = WeatherParser()
         self.validator = WeatherValidator()
         self.enable_spatial = enable_spatial
         self.use_production_boundaries = use_production_boundaries
-        self.enable_thermal = enable_thermal
-        self.enable_risk = enable_risk
+        self.enable_chapter1_analytics = enable_chapter1_analytics
+        self.chapter1_pipeline = Chapter1Pipeline() if enable_chapter1_analytics else None
         self._db_initialized = False
         self._spatial_initialized = False
     
@@ -95,6 +93,7 @@ class WeatherIngestionPipeline:
             
             # Perform spatial association if enabled
             spatial_info = {}
+            spatial_assoc = None
             if self.enable_spatial:
                 self._ensure_spatial_initialized()
                 registry = get_spatial_registry()
@@ -122,51 +121,18 @@ class WeatherIngestionPipeline:
             record_dict['data_type'] = data_type.value
             record_dict['raw_response'] = raw_response.response_data if save_raw else None
             record_dict.update(spatial_info)
-            
-            # Perform thermal stress calculation if enabled or needed for risk
-            thermal_rec = None
-            if self.enable_thermal or self.enable_risk:
-                thermal_rec = ThermalStressEngine.calculate_from_weather_dict(record_dict)
-                if self.enable_thermal:
-                    record_dict.update({
-                        'heat_index': thermal_rec.heat_index.value if thermal_rec.heat_index else None,
-                        'heat_index_status': thermal_rec.heat_index.status.value if thermal_rec.heat_index else None,
-                        'wbgt': thermal_rec.wbgt.value if thermal_rec.wbgt else None,
-                        'wbgt_status': thermal_rec.wbgt.status.value if thermal_rec.wbgt else None,
-                        'utci': thermal_rec.utci.value if thermal_rec.utci else None,
-                        'utci_status': thermal_rec.utci.status.value if thermal_rec.utci else None,
-                        'mrt': thermal_rec.mrt.value if thermal_rec.mrt else None,
-                        'mrt_status': thermal_rec.mrt.status.value if thermal_rec.mrt else None,
-                        'thermal_classification': thermal_rec.overall_classification.value,
-                        'thermal_provenance': {k: v.value for k, v in thermal_rec.input_provenance.items()},
-                        'thermal_metadata': thermal_rec.calculation_metadata
-                    })
-            
-            # Perform human heat-risk calculation if enabled
-            if self.enable_risk and thermal_rec is not None:
-                nighttime_tmin = record.weather.daily_min_temperature
-                daily_tmax = record.weather.daily_max_temperature
-                risk_rec = HumanRiskEngine.evaluate_record(
-                    thermal_record=thermal_rec,
-                    nighttime_tmin_c=nighttime_tmin,
-                    daily_tmax_c=daily_tmax
-                )
-                record_dict.update({
-                    'risk_score': risk_rec.risk_score,
-                    'risk_class': risk_rec.risk_class.value,
-                    'priority_level': risk_rec.priority_level.value,
-                    'hazard_score': risk_rec.hazard.score,
-                    'exposure_score': risk_rec.exposure.score,
-                    'vulnerability_score': risk_rec.vulnerability.score,
-                    'persistence_multiplier': risk_rec.persistence.multiplier,
-                    'risk_drivers': risk_rec.primary_risk_drivers,
-                    'risk_breakdown': {
-                        'hazard': risk_rec.hazard.__dict__,
-                        'exposure': risk_rec.exposure.__dict__,
-                        'vulnerability': risk_rec.vulnerability.__dict__,
-                        'persistence': risk_rec.persistence.__dict__
-                    }
-                })
+
+            if self.enable_chapter1_analytics:
+                chapter1_result = self.chapter1_pipeline.evaluate(record, spatial_assoc)
+                thermal_result = chapter1_result.thermal.to_dict()
+                risk_result = chapter1_result.risk.to_dict()
+                record_dict['thermal_result'] = thermal_result
+                record_dict['thermal_hazard_score'] = risk_result['hazard']['score'] * 100
+                record_dict['thermal_classification'] = thermal_result['overall_classification']
+                record_dict['risk_result'] = risk_result
+                record_dict['human_heat_risk_score'] = risk_result['risk_score']
+                record_dict['human_heat_risk_category'] = risk_result['risk_class']
+                record_dict['priority_level'] = risk_result['priority_level']
             
             validated_records.append(record_dict)
         

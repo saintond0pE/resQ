@@ -1,8 +1,9 @@
 """
 District Demographic, Exposure, and Vulnerability Profiles for resQ Heatwave Early Warning System.
 
-Provides district-level demographic, occupational, and socioeconomic data
-grounded in Census of India and National Sample Survey baselines.
+Provides district-level demographic, occupational, and socioeconomic fallback
+profiles. Current built-in values are representative planning assumptions unless
+a profile's data_provenance marks a field otherwise.
 """
 from dataclasses import dataclass, field
 from typing import Optional, Dict, Any, List
