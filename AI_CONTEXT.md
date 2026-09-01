@@ -547,6 +547,83 @@ Same valid time from a later retrieval is a new snapshot, not a duplicate.
 - `ForecastSnapshot`: what the system knew from this source at this retrieval time for **one weather point**
 - `ForecastSequence`: chronological valid times for that snapshot
 - Sequences are keyed by weather point (returned coordinates), not by district
+
+## Chapter 2 Unit 2 — Point-level Forecast Temporal Analysis
+
+### Implementation
+- Module: `temporal.py` with `TemporalAnalysisEngine`
+- Analyzes forecast sequences over time for individual weather points
+- Point-level analysis only (district aggregation belongs to later units)
+
+### Capabilities Implemented
+
+**Trend Analysis**
+- Detects rising, falling, stable, rapidly rising, rapidly falling, or insufficient data
+- Metric-specific rapid change thresholds:
+  - Risk scores: 10.0 units/hour (0-100 scale)
+  - Thermal indices: 2.0 °C/hour
+- Uses minimum 3 chronological points for trend analysis
+
+**Peak Detection**
+- Detects peak risk, UTCI, WBGT, Heat Index, and temperature
+- Correctly identifies peak forecast_valid_at timestamp
+- Calculates forecast_horizon_hours as retrieval-relative (peak_valid_at - retrieved_at)
+- NOT model-run horizon (no such identity available from Open-Meteo)
+
+**Dangerous Heat Windows**
+- Detects continuous periods of dangerous conditions
+- Thresholds: HIGH_RISK ≥ 50.0, DANGEROUS_UTCI ≥ 32.0°C, DANGEROUS_WBGT ≥ 29.4°C
+- Gap handling: 1-hour tolerance before breaking continuity
+- Does not falsely bridge timestamp gaps
+
+**Persistence Analysis**
+- Classifies duration: isolated, short duration, extended, multi-day, prolonged
+- Uses max consecutive dangerous hours for classification
+- Short duration: < 3 hours
+- Extended: 3-12 hours
+- Multi-day: 12-24 hours
+- Prolonged: ≥ 24 hours
+
+**Risk Escalation**
+- Detects no escalation, gradual escalation, rapid escalation, severe escalation
+- SEVERE requires reaching EXTREME category within 6 hours
+- RAPID: reaching VERY_HIGH or EXTREME within 12 hours
+- GRADUAL: reaching HIGH/VERY_HIGH/EXTREME over longer period
+- Calculates time_to_peak_hours from start to peak
+
+**Nighttime Recovery Analysis**
+- Converts UTC timestamps to IST (UTC+5:30) for local nighttime classification
+- IST nighttime window: 22:00–06:00 IST = 16:30–00:30 UTC
+- Classifies: adequate recovery (< 22°C), limited (22-25°C), poor (25-27°C), severe failure (≥ 27°C)
+- Counts repeated hot nights by IST calendar date
+- Environmental analysis only (NOT physiological sleep monitoring)
+
+**Heat Event Detection**
+- Structured events with start, peak, end, duration
+- Includes escalation status, nighttime recovery, persistence category
+- Only creates events when dangerous conditions exist
+
+**Analysis Confidence**
+- HIGH: ≥ 6 points, no critical issues, good metric completeness
+- MODERATE: 3-5 points, or quality issues (gaps, irregular intervals)
+- LOW: < 3 points, or critical issues (mixed source/location, invalid timestamps)
+- INSUFFICIENT: empty sequences or no usable data
+
+### Scientific Limitations Preserved
+- Weather data is model-derived (Open-Meteo), not station observation
+- No true forecast model-run identity; uses retrieval lineage
+- Nighttime analysis is environmental, NOT physiological
+- Forecast horizon is retrieval-relative, NOT model initialization time
+- Confidence reflects data quality, NOT meteorological forecast skill
+
+### Tests
+- 62 temporal unit tests in `test_temporal.py`
+- All tests passing
+- Includes timezone helper tests, trend analysis, peak detection, dangerous windows, persistence, escalation, nighttime recovery, heat events, data quality, sequence confidence, scientific integrity, point-level independence, backward compatibility, integration, and edge cases
+
+### Verification
+- Full regression suite: 201 passed, 2 skipped (async ingestion tests)
+- No regressions in existing Units 1-8 functionality
 - Gaps are flagged; missing hours are **not** interpolated
 - SQLite additive columns: `forecast_snapshot_id`, `forecast_horizon_hours`, `forecast_lineage_type`
 - Existing rows kept; `migrate_schema()` ALTERs missing columns

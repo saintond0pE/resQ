@@ -207,13 +207,43 @@
 ### Lineage decision
 CASE B: retrieval lineage only. Retrieval lineage is not NWP model-run identity.
 
+## Chapter 2 Unit 2 Status
+✅ COMPLETED - Point-level Forecast Temporal Analysis
+
+### Completed
+- Temporal analysis engine implemented in `temporal.py` with `TemporalAnalysisEngine`
+- Trend analysis (rising, falling, stable, rapidly rising, rapidly falling, insufficient data)
+- Peak detection (risk, UTCI, WBGT, Heat Index, temperature with correct timestamps and forecast horizons)
+- Dangerous heat windows (continuous dangerous periods with gap handling)
+- Persistence analysis (isolated, short duration, extended, multi-day, prolonged)
+- Risk escalation detection (no escalation, gradual, rapid, severe, insufficient data)
+- Nighttime recovery analysis using IST timezone (22:00-06:00 IST = 16:30-00:30 UTC)
+- Heat event detection (structured events with start, peak, end, duration, escalation, recovery, persistence)
+- Analysis confidence assessment (high, moderate, low, insufficient) based on sequence quality and length
+- Metric-specific rapid change thresholds (10.0 for risk scores, 2.0 for thermal indices)
+- Forecast horizon hours calculated as retrieval-relative (peak_valid_at - retrieved_at)
+- Single-point and short-sequence confidence correctly capped at LOW/MODERATE
+- 62 temporal unit tests created and passing in `test_temporal.py`
+- All scientific limitations preserved (model-derived data, retrieval lineage not model-run, no physiological claims)
+
+### Key Technical Decisions
+- IST timezone conversion for nighttime analysis only (timestamps remain UTC in storage)
+- Separate rapid thresholds for risk scores vs thermal indices due to different scales
+- Minimum 3 points for trend analysis, 6 points for HIGH confidence
+- Gap handling preserves continuity breaks (1-hour tolerance for dangerous windows)
+- Forecast horizon is retrieval-relative, NOT model-run identity
+
+### Verification
+- All 62 temporal tests passing
+- Full regression suite: 201 passed, 2 skipped (async ingestion tests)
+- No regressions in existing Units 1-8 functionality
+
 ## Chapter 2 Starting Point
 
-### Recommended Next Unit — Point-level forecast temporal analysis
-- Detect rising heat risk, predicted peak valid time, persistence duration, and nighttime recovery failure on forecast sequences
-- Operate per weather point (not district aggregation yet)
-- Use retrieval snapshots so revised forecasts can be compared later
-- Do not generate alerts, ML predictions, or grids
+### Recommended Next Unit — District-level aggregation of point forecast sequences
+- Aggregate temporal analyses across points within districts
+- Compute district-level heat event summaries
+- Prepare for historical climatology context integration
 
 ### Later Units
 - District-level aggregation of point forecast sequences
