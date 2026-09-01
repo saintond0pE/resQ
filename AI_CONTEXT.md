@@ -631,6 +631,38 @@ Same valid time from a later retrieval is a new snapshot, not a duplicate.
 ### Horizon
 `forecast_horizon_hours = (forecast_valid_at - retrieved_at)` in hours. Negative values mean valid time is before retrieval (common for Open-Meteo 00:00-today hours) and are flagged as `VALID_BEFORE_RETRIEVAL`, not deleted.
 
+## Chapter 2 Unit 3 — District-level Forecast Aggregation
+
+### Architecture and scope
+- Module: `district_aggregation.py`, providing `DistrictAggregationEngine.aggregate()` and `DistrictForecastAssessment`.
+- Input: multiple **point-level** `ForecastTemporalAssessment` records for one district. The engine rejects mixed district identities rather than merging them.
+- This is an in-memory analysis interface. Current ingestion obtains individual weather locations and does not perform systematic district sampling, so it is not automatically invoked by ingestion or Chapter 1 pipelines.
+- No database schema was added. Persisting district summaries would be premature while there is no operational multi-point district collection workflow.
+
+### Sampling coverage model
+- `NO_COVERAGE`: zero valid unique sampled model locations.
+- `SINGLE_POINT`: one location.
+- `SPARSE_MULTI_POINT`: two or three locations.
+- `MULTI_POINT`: four or more locations.
+- These labels describe available sampled locations only; they are never geographic coverage percentages. Duplicate coordinates are collapsed to one location for aggregation.
+
+### Aggregation methodology
+- Peak risk is retained as maximum, median representative, minimum, and spread across unique sampled locations. The maximum is the worst sampled point; the median is a representative sampled condition. Risk classes are not averaged.
+- Peak timing, dangerous windows, heat events, persistence, and nighttime recovery use the point-level temporal results. Predicted event times remain `forecast_valid_at`; `retrieved_at` is kept only as retrieval lineage.
+- `WIDESPREAD_DANGEROUS` requires at least two sampled locations with overlapping dangerous valid hours and at least half of valid sampled locations affected. It remains a sampled-point finding, not a complete district claim.
+
+### Confidence and agreement
+- Point agreement is deterministic: `CONSISTENT`, `MODERATE_VARIATION`, `HIGH_VARIATION`, or `INSUFFICIENT_DATA`, based on peak-risk spread, risk-class variety, and peak-time variation.
+- Spatial representation confidence combines unique-location count, agreement, and point-level temporal quality. A single point is always `LOW`, never `HIGH`.
+- Overall confidence preserves this constraint: high point-level temporal quality cannot compensate for sparse spatial representation.
+
+### Scientific limitations preserved
+- Weather remains MODEL_DERIVED forecast data, not station observation data.
+- Retrieval snapshots are RETRIEVAL lineage, not meteorological model-run identity.
+- Census 2011 district boundaries remain administrative geography.
+- No interpolation, fabricated points, grid sampling, live adaptive-capacity data, or district area-coverage percentage is produced.
+- Nighttime recovery uses IST environmental thermal conditions and is not physiological sleep monitoring.
+
 ## Durable Limitations (must not silently disappear)
 1. Open-Meteo current and forecast values are **MODEL_DERIVED**, not station observations.
 2. Production boundaries use **Census 2011** district geometry and may not reflect recent district changes.
@@ -638,7 +670,7 @@ Same valid time from a later retrieval is a new snapshot, not a duplicate.
 4. WBGT and some MRT paths are **ESTIMATED**, not black-globe measurements. Keep CALCULATED / ESTIMATED / MODEL_DERIVED / UNAVAILABLE distinct.
 5. Current vs forecast `data_type` uses a **1-hour timestamp proximity heuristic**. It is not forecast lineage. Unit 1 retrieval snapshots are the lineage model; the heuristic remains for Chapter 1 classification only.
 6. Duplicate detection now uses retrieval lineage. It still does **not** identify official NWP runs.
-7. **No full grid sampling.** District → multiple weather points → point sequences. District aggregation is future work.
+7. **No true grid sampling.** District aggregation synthesizes explicitly supplied point-level temporal assessments; it does not estimate area coverage, interpolate missing locations, or establish complete district-wide conditions.
 8. **No live adaptive capacity** (hospitals, shelters, emergency load). Do not fabricate it.
 9. `generationtime_ms` is not a model-run timestamp.
 10. MultiPolygon district geometry is simplified to the largest polygon in the current loader.

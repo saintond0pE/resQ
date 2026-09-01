@@ -226,6 +226,27 @@ CASE B: retrieval lineage only. Retrieval lineage is not NWP model-run identity.
 - 62 temporal unit tests created and passing in `test_temporal.py`
 - All scientific limitations preserved (model-derived data, retrieval lineage not model-run, no physiological claims)
 
+## Chapter 2 Unit 3 Status
+✅ COMPLETED - District-level Forecast Aggregation
+
+### Completed
+- Added `district_aggregation.py` with a clean in-memory interface for aggregating point-level temporal assessments belonging to one district.
+- Preserves district and state identity; mixed district input is explicitly rejected.
+- Reports sampling availability as `NO_COVERAGE`, `SINGLE_POINT`, `SPARSE_MULTI_POINT`, or `MULTI_POINT` using deterministic unique-location thresholds.
+- Aggregates worst, median representative, minimum, and spread of sampled point risk without averaging categories.
+- Synthesizes sampled peak timing, dangerous-window overlap, persistence, nighttime recovery, and heat events.
+- Reports deterministic point agreement plus separate temporal, spatial-representation, and overall district confidence.
+- Added focused tests in `test_district_aggregation.py`, including anti-fabrication, provenance, retrieval-lineage, point-independence, and backward-compatibility coverage.
+
+### Architectural decisions
+- No ingestion or Chapter 1 pipeline wiring: current ingestion is point-oriented and does not yet execute systematic multi-point district sampling.
+- No database persistence: Unit 3 is an in-memory aggregation layer until a real collection workflow warrants persisted district summaries.
+- Coverage is a sampled-location count, never a geographic area percentage; no grid sampling or interpolation exists.
+
+### Verification
+- Focused Unit 3 suite: 29 passed.
+- Full regression suite: 232 passed.
+
 ### Key Technical Decisions
 - IST timezone conversion for nighttime analysis only (timestamps remain UTC in storage)
 - Separate rapid thresholds for risk scores vs thermal indices due to different scales
@@ -240,10 +261,9 @@ CASE B: retrieval lineage only. Retrieval lineage is not NWP model-run identity.
 
 ## Chapter 2 Starting Point
 
-### Recommended Next Unit — District-level aggregation of point forecast sequences
-- Aggregate temporal analyses across points within districts
-- Compute district-level heat event summaries
-- Prepare for historical climatology context integration
+### Recommended Next Unit — Historical climatology and anomaly context
+- Add historical baselines carefully, with source and period provenance.
+- Compare forecast conditions with climatological context without changing Unit 3 sampled-point coverage semantics.
 
 ### Later Units
 - District-level aggregation of point forecast sequences

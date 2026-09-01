@@ -973,7 +973,7 @@ class DistrictAggregationEngine:
         )
         limitations.append(
             "No grid sampling system exists; unique_point_locations is a count of sampled "
-            "model points, not percent geographic coverage."
+            "model points, not an area-coverage percentage."
         )
         limitations.append(
             "Peak and danger times use forecast_valid_at. retrieved_at is retrieval time only."
