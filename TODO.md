@@ -293,8 +293,27 @@ CASE B: retrieval lineage only. Retrieval lineage is not NWP model-run identity.
 - Focused Unit 5 tests: 11 passed.
 - Full regression suite: 256 passed.
 
+## Chapter 2 Unit 6 Status
+✅ COMPLETED - State-Level Spatial Intelligence & Coverage Aggregation
+
+### Completed
+- Added `state_aggregation.py` with data contracts (`DistrictAnalysisInput`, `DistrictAvailability`, `CoverageMetrics`, `StateRiskDistribution`, `StateRiskSummary`, `StateSeverity`, `SpatialPattern`, `StateTemporalSummary`, `StateHistoricalSummary`, `StateForecastConfidenceSummary`, `StateAggregationResult`).
+- Implemented `StateAggregationEngine` connecting State/UT $\rightarrow$ District hierarchy via `SpatialRegistry`.
+- Implemented coverage metrics explicitly separating geographic data availability from forecast confidence or accuracy.
+- Implemented state-level statistical risk summaries and severity fractions (`HIGH+`, `VERY_HIGH+`, `EXTREME`) computed strictly over analyzed districts.
+- Implemented population-weighted representative RESQ score fallback to unweighted district median with explicit labeling when population data is incomplete.
+- Implemented deterministic hotspot identification and ranking with alphabetical tie-breaking.
+- Implemented state-wide spatial pattern evaluation, temporal indicators, historical anomaly context, and forecast confidence distribution.
+- Added cross-module adapter `adapter_from_district_forecast_assessment()` for seamless integration with Unit 3.
+- Added 15 comprehensive unit tests in `test_state_aggregation.py` covering single/multi-district aggregation, zero/partial/complete coverage, missing district non-zero risk, population weighting, hotspot ranking, and cross-state mismatch handling.
+
+### Verification
+- Focused Unit 6 tests: 15 passed.
+- Chapter 2 tests: 152 passed.
+- Full regression suite: 271 passed.
+
 ## Next Unit
-- Alert threshold policy
+- Chapter 2 Unit 7: Alert threshold policy & escalation triggers
 - GIS visualization/dashboard
 - Citizen and authority interfaces
 
@@ -307,6 +326,7 @@ CASE B: retrieval lineage only. Retrieval lineage is not NWP model-run identity.
 - `WeatherMetadata.model_info` currently stores `generationtime_ms` (API latency), not a model name or run time.
 - Historical climatology stores are currently in-memory abstractions; live integration with IMD/ERA5 gridded datasets requires loading baseline files into the provider store.
 - Station observation references require external ingestion or station network integration; missing reference data explicitly returns `UNAVAILABLE` matching status.
+- State-level aggregation summarizes districts with valid inputs; statewide weather point sampling and census-calibrated population integration remain future improvements.
 
 ## Technical Debt
 - Existing Pydantic/SQLAlchemy deprecation warnings remain.

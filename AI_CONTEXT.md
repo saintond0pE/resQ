@@ -697,6 +697,20 @@ Same valid time from a later retrieval is a new snapshot, not a duplicate.
 - **Evidence-Based Confidence**: `HIGH`, `MODERATE`, `LOW`, `INSUFFICIENT` classification based on empirical error, revision stability, lead time, and sample size. It is **not** a calibrated probabilistic claim engine.
 - **RESQ_SCORE Non-Interference**: Forecast confidence is supporting intelligence and does **not** alter `RESQ_SCORE` (0-100 universal operational score).
 
+## Chapter 2 Unit 6 — State-Level Spatial Intelligence & Coverage Aggregation
+
+### Architecture and Scope
+- Module: `state_aggregation.py`, providing `StateAggregationEngine`, `DistrictAnalysisInput`, and `StateAggregationResult`.
+- Purpose: Aggregates district-level heat-risk intelligence to the State/UT level, tracking coverage metrics, risk distribution, severity fractions, hotspot rankings, spatial patterns, temporal indicators, and confidence synthesis.
+- Hierarchy: State/UT $\rightarrow$ District $\rightarrow$ Weather Point, reusing Census 2011 administrative boundaries via `SpatialRegistry`.
+
+### Key Calculation Rules & Principles
+- **State Risk vs Geographic Coverage**: State risk metrics (representative, median, max, min, spread) are computed strictly over analyzed districts. Unavailable districts are explicitly marked `UNAVAILABLE` and never treated as zero or low risk.
+- **Coverage Metrics**: Total districts, analyzed districts, unavailable districts, coverage ratio, and coverage percentage represent data availability, not accuracy or forecast confidence.
+- **Population Weighting**: Representative score is population-weighted only when valid positive population data is available for all analyzed districts; otherwise, falls back to unweighted district median with explicit labeling.
+- **Hotspot Ranking**: Deterministic sorting (descending by `resq_score`, tie-breaking alphabetically by district name / ID).
+- **RESQ_SCORE Non-Interference**: Universal operational score remains `RESQ_SCORE = 0–100` (unchanged).
+
 ## Durable Limitations (must not silently disappear)
 1. Open-Meteo current and forecast values are **MODEL_DERIVED**, not station observations.
 2. Production boundaries use **Census 2011** district geometry and may not reflect recent district changes.
@@ -704,13 +718,14 @@ Same valid time from a later retrieval is a new snapshot, not a duplicate.
 4. WBGT and some MRT paths are **ESTIMATED**, not black-globe measurements. Keep CALCULATED / ESTIMATED / MODEL_DERIVED / UNAVAILABLE distinct.
 5. Current vs forecast `data_type` uses a **1-hour timestamp proximity heuristic**. It is not forecast lineage. Unit 1 retrieval snapshots are the lineage model; the heuristic remains for Chapter 1 classification only.
 6. Duplicate detection now uses retrieval lineage. It still does **not** identify official NWP runs.
-7. **No true grid sampling.** District aggregation synthesizes explicitly supplied point-level temporal assessments; it does not estimate area coverage, interpolate missing locations, or establish complete district-wide conditions.
+7. **No true grid sampling.** District and state aggregation synthesizes explicitly supplied point-level assessments; it does not estimate area coverage, interpolate missing locations, or establish complete district-wide/state-wide conditions.
 8. **No live adaptive capacity** (hospitals, shelters, emergency load). Do not fabricate it.
 9. `generationtime_ms` is not a model-run timestamp.
 10. MultiPolygon district geometry is simplified to the largest polygon in the current loader.
 11. UTCI depends on valid input domains and inherits MRT calculation/estimation limitations.
 12. **Historical Context Non-Interference**: Historical climatology provides descriptive drivers and anomaly context; it does **not** automatically modify `RESQ_SCORE` in this unit.
 13. **Verification Reference Requirement**: Forecast verification requires explicit reference observations (`STATION_OBSERVATION`, `VALIDATED_WEATHER_OBSERVATION`, etc.). Missing reference data yields explicit `UNAVAILABLE` verification results rather than assuming zero error.
+14. **State Coverage vs Risk**: State-level aggregation only summarizes districts for which valid inputs exist. It does not solve geographic coverage or imply that unanalyzed districts are safe.
 
 ## Repository Safety
 - Preserve existing functionality
