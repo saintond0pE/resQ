@@ -681,6 +681,22 @@ Same valid time from a later retrieval is a new snapshot, not a duplicate.
 - Tracks `points_with_climatology` and `points_missing_climatology` explicitly.
 - Computes representative median anomaly, min/max anomaly spread, point agreement, and district confidence.
 
+## Chapter 2 Unit 5 — Forecast Verification & Uncertainty
+
+### Architecture and Scope
+- Module: `verification.py`, providing `VerificationMatcher`, `ForecastRevisionAnalyzer`, `ForecastUncertaintyEngine`, and structured context objects (`ForecastVerificationRecord`, `VerificationMetricsSummary`, `ForecastRevisionSummary`, `PointVerificationContext`, `DistrictVerificationContext`).
+- Purpose: Answers "How much should we trust this forecast?" by evaluating historical verification error, forecast revision magnitude, sample count sufficiency, lead-time buckets, and spatial agreement.
+
+### Key Calculation Rules & Principles
+- **Verification vs Revision vs Disagreement**:
+  - *Forecast Error*: `forecast_value - reference_value` against validated observation reference.
+  - *Forecast Revision*: difference between successive retrieval snapshots for the same future valid timestamp.
+  - *Spatial Disagreement*: variation across sampled weather points in a district.
+- **Lead-Time Buckets**: Categorizes lead time into `0-12h`, `12-24h`, `24-48h`, `48-72h`, `72h+`.
+- **Error Metrics**: Calculates signed error (bias), MAE, and RMSE. Percentage error is explicitly omitted for temperature °C to prevent mathematically misleading ratios.
+- **Evidence-Based Confidence**: `HIGH`, `MODERATE`, `LOW`, `INSUFFICIENT` classification based on empirical error, revision stability, lead time, and sample size. It is **not** a calibrated probabilistic claim engine.
+- **RESQ_SCORE Non-Interference**: Forecast confidence is supporting intelligence and does **not** alter `RESQ_SCORE` (0-100 universal operational score).
+
 ## Durable Limitations (must not silently disappear)
 1. Open-Meteo current and forecast values are **MODEL_DERIVED**, not station observations.
 2. Production boundaries use **Census 2011** district geometry and may not reflect recent district changes.
@@ -694,6 +710,7 @@ Same valid time from a later retrieval is a new snapshot, not a duplicate.
 10. MultiPolygon district geometry is simplified to the largest polygon in the current loader.
 11. UTCI depends on valid input domains and inherits MRT calculation/estimation limitations.
 12. **Historical Context Non-Interference**: Historical climatology provides descriptive drivers and anomaly context; it does **not** automatically modify `RESQ_SCORE` in this unit.
+13. **Verification Reference Requirement**: Forecast verification requires explicit reference observations (`STATION_OBSERVATION`, `VALIDATED_WEATHER_OBSERVATION`, etc.). Missing reference data yields explicit `UNAVAILABLE` verification results rather than assuming zero error.
 
 ## Repository Safety
 - Preserve existing functionality

@@ -276,6 +276,23 @@ CASE B: retrieval lineage only. Retrieval lineage is not NWP model-run identity.
 - Focused Unit 4 tests: 13 passed.
 - Full regression suite: 245 passed.
 
+## Chapter 2 Unit 5 Status
+✅ COMPLETED - Forecast Verification & Uncertainty
+
+### Completed
+- Added `verification.py` with data contracts (`ReferenceObservation`, `ForecastVerificationRecord`, `VerificationMetricsSummary`, `ForecastRevisionSummary`, `PointVerificationContext`, `DistrictVerificationContext`).
+- Implemented `VerificationMatcher` for deterministic spatial/temporal/metric matching between forecast records and reference observations.
+- Supported lead-time bucket classification (`0-12h`, `12-24h`, `24-48h`, `48-72h`, `72h+`) and standard aggregate error metrics (MAE, Bias, RMSE), omitting misleading percentage error for temperature °C.
+- Implemented `ForecastRevisionAnalyzer` tracking forecast revisions across retrieval snapshots and monitoring predicted risk score changes and risk-class transitions (`MODERATE -> HIGH`).
+- Implemented `ForecastUncertaintyEngine` synthesizing empirical error, revision stability, lead time, and sample size into an evidence-based confidence classification (`HIGH`, `MODERATE`, `LOW`, `INSUFFICIENT`).
+- Built district-level verification aggregation compatible with Chapter 2 Unit 3 district aggregation semantics.
+- Preserved strict non-interference: `RESQ_SCORE` remains unchanged (0-100 universal operational score).
+- Added 11 unit tests in `test_verification.py` verifying exact/tolerant matching, error metrics, lead-time buckets, sample size sufficiency, revision tracking, risk transitions, uncertainty signals, and district aggregation.
+
+### Verification
+- Focused Unit 5 tests: 11 passed.
+- Full regression suite: 256 passed.
+
 ## Next Unit
 - Alert threshold policy
 - GIS visualization/dashboard
@@ -289,6 +306,7 @@ CASE B: retrieval lineage only. Retrieval lineage is not NWP model-run identity.
 - Open-Meteo hourly series typically includes hours from 00:00 UTC of the current day (valid time may precede retrieval).
 - `WeatherMetadata.model_info` currently stores `generationtime_ms` (API latency), not a model name or run time.
 - Historical climatology stores are currently in-memory abstractions; live integration with IMD/ERA5 gridded datasets requires loading baseline files into the provider store.
+- Station observation references require external ingestion or station network integration; missing reference data explicitly returns `UNAVAILABLE` matching status.
 
 ## Technical Debt
 - Existing Pydantic/SQLAlchemy deprecation warnings remain.
