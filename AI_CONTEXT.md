@@ -663,6 +663,24 @@ Same valid time from a later retrieval is a new snapshot, not a duplicate.
 - No interpolation, fabricated points, grid sampling, live adaptive-capacity data, or district area-coverage percentage is produced.
 - Nighttime recovery uses IST environmental thermal conditions and is not physiological sleep monitoring.
 
+## Chapter 2 Unit 4 — Historical Climatology & Anomaly Context
+
+### Architecture and Scope
+- Module: `climatology.py`, providing `ClimatologyAnalysisEngine`, `InMemoryClimatologyStore`, and structured context objects (`PointHistoricalContext`, `DistrictHistoricalContext`).
+- Focus: Evaluates how unusual current/forecast conditions are relative to historical baselines without modifying `RESQ_SCORE` (0-100 universal operational score).
+- Metric prioritization: Air temperature and apparent temperature prioritised; UTCI/WBGT baselines are explicitly marked `UNAVAILABLE` unless valid historical inputs exist.
+
+### Key Calculation Rules
+- **Absolute Anomaly**: `value - baseline_mean`.
+- **Standardized Anomaly (Z-Score)**: `(value - mean) / std_dev` calculated ONLY when empirical `std_dev` is available.
+- **Classification**: Threshold-based (`NEAR_NORMAL`, `ABOVE_NORMAL`, `STRONGLY_ABOVE_NORMAL`, `BELOW_NORMAL`, `STRONGLY_BELOW_NORMAL`, `INSUFFICIENT_DATA`). Air temperature `STRONGLY_ABOVE_NORMAL` threshold set to $\ge +4.5^\circ\text{C}$ (aligned with IMD heatwave anomaly criteria).
+- **Historical Extremeness**: Separate from absolute dangerous heat. Emits `HISTORICAL_EXTREME_EXCEEDED` or `NEAR_HISTORICAL_EXTREME` only when empirical historical maximum/percentiles exist in baseline.
+
+### District Aggregation Compatibility
+- Synthesizes point-level historical contexts into `DistrictHistoricalContext`.
+- Tracks `points_with_climatology` and `points_missing_climatology` explicitly.
+- Computes representative median anomaly, min/max anomaly spread, point agreement, and district confidence.
+
 ## Durable Limitations (must not silently disappear)
 1. Open-Meteo current and forecast values are **MODEL_DERIVED**, not station observations.
 2. Production boundaries use **Census 2011** district geometry and may not reflect recent district changes.
@@ -675,6 +693,7 @@ Same valid time from a later retrieval is a new snapshot, not a duplicate.
 9. `generationtime_ms` is not a model-run timestamp.
 10. MultiPolygon district geometry is simplified to the largest polygon in the current loader.
 11. UTCI depends on valid input domains and inherits MRT calculation/estimation limitations.
+12. **Historical Context Non-Interference**: Historical climatology provides descriptive drivers and anomaly context; it does **not** automatically modify `RESQ_SCORE` in this unit.
 
 ## Repository Safety
 - Preserve existing functionality

@@ -259,27 +259,36 @@ CASE B: retrieval lineage only. Retrieval lineage is not NWP model-run identity.
 - Full regression suite: 201 passed, 2 skipped (async ingestion tests)
 - No regressions in existing Units 1-8 functionality
 
-## Chapter 2 Starting Point
+## Chapter 2 Unit 4 Status
+✅ COMPLETED - Historical Climatology & Anomaly Context
 
-### Recommended Next Unit — Historical climatology and anomaly context
-- Add historical baselines carefully, with source and period provenance.
-- Compare forecast conditions with climatological context without changing Unit 3 sampled-point coverage semantics.
+### Completed
+- Added `climatology.py` with data contracts (`ClimatologyBaseline`, `HistoricalAnomalyRecord`, `PointHistoricalContext`, `DistrictHistoricalContext`).
+- Implemented `InMemoryClimatologyStore` supporting month and day-of-year baseline lookups with spatial nearest-neighbor resolution.
+- Implemented `ClimatologyAnalysisEngine` calculating absolute anomaly, standardized anomaly (z-score where std_dev exists), classification, historical severity flags, and confidence degradation.
+- Preserved strict non-interference: `RESQ_SCORE` remains unchanged (0-100 universal operational score).
+- Ensured distinct separation between absolute dangerous heat severity and historical unusualness.
+- Implemented explicit `UNAVAILABLE` handling when historical climatology is missing without fabricating safe data.
+- Built district-level climatology synthesis compatible with Chapter 2 Unit 3 district aggregation semantics.
+- Added 13 unit tests in `test_climatology.py` verifying baseline matching, anomaly rules, extremeness detection, confidence degradation, missing data, and district aggregation.
 
-### Later Units
-- District-level aggregation of point forecast sequences
-- Historical climatology and anomaly context
+### Verification
+- Focused Unit 4 tests: 13 passed.
+- Full regression suite: 245 passed.
+
+## Next Unit
 - Alert threshold policy
 - GIS visualization/dashboard
 - Citizen and authority interfaces
 
-## Known Issues
+## Known Issues & Limitations
 - UTCI depends on valid input domains and inherits MRT calculation/estimation limitations.
 - WBGT and some MRT paths are estimates because measured globe/radiant inputs are unavailable.
 - Built-in district vulnerability/exposure profiles are representative fallbacks unless field-level provenance says otherwise.
-- Existing async ingestion tests are skipped unless an async pytest plugin is configured.
 - Open-Meteo Forecast API does not expose model-run identity; retrieval snapshots are not official run IDs.
 - Open-Meteo hourly series typically includes hours from 00:00 UTC of the current day (valid time may precede retrieval).
 - `WeatherMetadata.model_info` currently stores `generationtime_ms` (API latency), not a model name or run time.
+- Historical climatology stores are currently in-memory abstractions; live integration with IMD/ERA5 gridded datasets requires loading baseline files into the provider store.
 
 ## Technical Debt
 - Existing Pydantic/SQLAlchemy deprecation warnings remain.
