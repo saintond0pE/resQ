@@ -145,42 +145,56 @@ def _nested_get(record: Dict[str, Any], *paths: str, default: Any = None) -> Any
 def canonical_or_dict_to_mapping(
     record: Union[CanonicalWeatherRecord, Dict[str, Any]],
 ) -> Dict[str, Any]:
-    if isinstance(record, CanonicalWeatherRecord):
+    if isinstance(record, dict):
+        return record
+    if hasattr(record, "dict"):
+        return record.dict()
+    if hasattr(record, "model_dump"):
         return record.model_dump()
     return dict(record)
 
 
+def _get_val(obj: Any, key: str, default: Any = None) -> Any:
+    if obj is None:
+        return default
+    if isinstance(obj, dict):
+        return obj.get(key, default)
+    if hasattr(obj, key):
+        return getattr(obj, key, default)
+    return default
+
+
 def extract_point_fields(record: Union[CanonicalWeatherRecord, Dict[str, Any]]) -> Dict[str, Any]:
     data = canonical_or_dict_to_mapping(record)
-    metadata = data.get("metadata") or {}
-    requested = metadata.get("requested_location") or {}
-    returned = metadata.get("returned_location") or {}
+    metadata = _get_val(data, "metadata") or {}
+    requested = _get_val(metadata, "requested_location") or {}
+    returned = _get_val(metadata, "returned_location") or {}
 
-    requested_lat = requested.get("latitude", data.get("requested_latitude", data.get("latitude")))
-    requested_lon = requested.get("longitude", data.get("requested_longitude", data.get("longitude")))
-    returned_lat = returned.get("latitude", data.get("returned_latitude", requested_lat))
-    returned_lon = returned.get("longitude", data.get("returned_longitude", requested_lon))
+    requested_lat = _get_val(requested, "latitude", _get_val(data, "requested_latitude", _get_val(data, "latitude")))
+    requested_lon = _get_val(requested, "longitude", _get_val(data, "requested_longitude", _get_val(data, "longitude")))
+    returned_lat = _get_val(returned, "latitude", _get_val(data, "returned_latitude", requested_lat))
+    returned_lon = _get_val(returned, "longitude", _get_val(data, "returned_longitude", requested_lon))
 
-    source = metadata.get("source") or data.get("source")
+    source = _get_val(metadata, "source", _get_val(data, "source"))
     if hasattr(source, "value"):
         source = source.value
 
     return {
-        "forecast_valid_at": data.get("forecast_valid_at"),
-        "retrieved_at": data.get("retrieved_at"),
+        "forecast_valid_at": _get_val(data, "forecast_valid_at"),
+        "retrieved_at": _get_val(data, "retrieved_at"),
         "source": source,
         "requested_latitude": requested_lat,
         "requested_longitude": requested_lon,
         "returned_latitude": returned_lat,
         "returned_longitude": returned_lon,
-        "weather": data.get("weather"),
-        "thermal_result": data.get("thermal_result"),
-        "risk_result": data.get("risk_result"),
-        "district_id": data.get("district_id"),
+        "weather": _get_val(data, "weather"),
+        "thermal_result": _get_val(data, "thermal_result"),
+        "risk_result": _get_val(data, "risk_result"),
+        "district_id": _get_val(data, "district_id"),
         "input_provenance": _nested_get(data, "thermal_result", "input_provenance")
-        or data.get("input_provenance")
+        or _get_val(data, "input_provenance")
         or {},
-        "model_info": metadata.get("model_info") or data.get("model_info"),
+        "model_info": _get_val(metadata, "model_info", _get_val(data, "model_info")),
         "raw": data,
     }
 

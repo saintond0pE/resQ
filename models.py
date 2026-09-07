@@ -98,3 +98,46 @@ class RawWeatherResponse(BaseModel):
 
 # Import timedelta for validator
 from datetime import timedelta
+
+
+class PipelineRunStatus(str, Enum):
+    """Pipeline execution status."""
+    STARTED = "STARTED"
+    SUCCESS = "SUCCESS"
+    PARTIAL_SUCCESS = "PARTIAL_SUCCESS"
+    FAILED = "FAILED"
+
+
+class FreshnessStatus(str, Enum):
+    """Data freshness classification."""
+    FRESH = "FRESH"
+    AGING = "AGING"
+    STALE = "STALE"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
+class PipelineRunResult(BaseModel):
+    """Structured pipeline run result contract."""
+    run_id: str
+    started_at: datetime
+    completed_at: Optional[datetime] = None
+    status: PipelineRunStatus
+    source: str = "open-meteo"
+    points_requested: int = 0
+    points_processed: int = 0
+    points_failed: int = 0
+    districts_processed: int = 0
+    alerts_generated: int = 0
+    warnings: list[str] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    duration_seconds: float = 0.0
+    data_timestamp: Optional[datetime] = None
+    forecast_valid_range: Optional[dict[str, str]] = None
+    freshness: FreshnessStatus = FreshnessStatus.UNAVAILABLE
+    source_health: Optional[dict] = None
+
+    class Config:
+        json_encoders = {
+            datetime: lambda v: v.isoformat()
+        }
+

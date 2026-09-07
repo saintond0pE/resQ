@@ -2,7 +2,7 @@
 Database layer for resQ Heatwave Early Warning System.
 """
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Any
 from sqlalchemy import create_engine, Column, String, Float, DateTime, Integer, Text, JSON, inspect, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
@@ -98,6 +98,42 @@ class RawWeatherResponseDB(Base):
     response_data = Column(JSON, nullable=False)
     retrieved_at = Column(DateTime, nullable=False, index=True)
     response_time_ms = Column(Float, nullable=True)
+
+
+class PipelineRunDB(Base):
+    """Database model for pipeline run metadata and diagnostics."""
+    __tablename__ = "pipeline_runs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    run_id = Column(String(100), nullable=False, unique=True, index=True)
+    started_at = Column(DateTime, nullable=False, index=True)
+    completed_at = Column(DateTime, nullable=True)
+    status = Column(String(50), nullable=False, index=True)
+    source = Column(String(50), nullable=False, default="open-meteo")
+    points_requested = Column(Integer, default=0)
+    points_processed = Column(Integer, default=0)
+    points_failed = Column(Integer, default=0)
+    districts_processed = Column(Integer, default=0)
+    alerts_generated = Column(Integer, default=0)
+    warnings = Column(JSON, nullable=True)
+    errors = Column(JSON, nullable=True)
+    duration_seconds = Column(Float, default=0.0)
+    data_timestamp = Column(DateTime, nullable=True)
+    forecast_valid_range = Column(JSON, nullable=True)
+    freshness = Column(String(50), nullable=True)
+    source_health = Column(JSON, nullable=True)
+
+
+class LatestStateDB(Base):
+    """Database model for storing precomputed latest state for fast read serving."""
+    __tablename__ = "latest_state"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    key = Column(String(100), nullable=False, unique=True, index=True)
+    updated_at = Column(DateTime, nullable=False, index=True)
+    run_id = Column(String(100), nullable=False)
+    data = Column(JSON, nullable=False)
+
 
 
 # Database engine and session
@@ -277,3 +313,135 @@ def save_raw_response(raw_response: dict, session: Session) -> int:
     session.add(db_raw)
     session.flush()
     return db_raw.id
+
+
+def _make_json_safe(data: Any) -> Any:
+    """Ensure data is serializable as pure JSON primitives."""
+    if data is None:
+        return None
+    import json
+    return json.loads(json.dumps(data, default=str))
+
+
+def save_pipeline_run(run_result: dict, session: Session) -> int:
+    """Save or update a pipeline run record."""
+    run_id = run_result['run_id']
+    existing = session.query(PipelineRunDB).filter(PipelineRunDB.run_id == run_id).first()
+    
+    started_at = run_result['started_at']
+    if isinstance(started_at, str):
+        started_at = datetime.fromisoformat(started_at)
+        
+    completed_at = run_result.get('completed_at')
+    if isinstance(completed_at, str):
+        completed_at = datetime.fromisoformat(completed_at)
+        
+    data_ts = run_result.get('data_timestamp')
+    if isinstance(data_ts, str):
+        data_ts = datetime.fromisoformat(data_ts)
+
+    status_str = run_result['status'].value if hasattr(run_result['status'], 'value') else str(run_result['status'])
+    freshness_str = run_result.get('freshness').value if hasattr(run_result.get('freshness'), 'value') else (str(run_result.get('freshness')) if run_result.get('freshness') else None)
+
+    if existing:
+        existing.completed_at = completed_at
+        existing.status = status_str
+        existing.points_requested = run_result.get('points_requested', 0)
+        existing.points_processed = run_result.get('points_processed', 0)
+        existing.points_failed = run_result.get('points_failed', 0)
+        existing.districts_processed = run_result.get('districts_processed', 0)
+        existing.alerts_generated = run_result.get('alerts_generated', 0)
+        existing.warnings = _make_json_safe(run_result.get('warnings', []))
+        existing.errors = _make_json_safe(run_result.get('errors', []))
+        existing.duration_seconds = run_result.get('duration_seconds', 0.0)
+        existing.data_timestamp = data_ts
+        existing.forecast_valid_range = _make_json_safe(run_result.get('forecast_valid_range'))
+        existing.freshness = freshness_str
+        existing.source_health = _make_json_safe(run_result.get('source_health'))
+        session.flush()
+        return existing.id
+    else:
+        db_run = PipelineRunDB(
+            run_id=run_id,
+            started_at=started_at,
+            completed_at=completed_at,
+            status=status_str,
+            source=run_result.get('source', 'open-meteo'),
+            points_requested=run_result.get('points_requested', 0),
+            points_processed=run_result.get('points_processed', 0),
+            points_failed=run_result.get('points_failed', 0),
+            districts_processed=run_result.get('districts_processed', 0),
+            alerts_generated=run_result.get('alerts_generated', 0),
+            warnings=_make_json_safe(run_result.get('warnings', [])),
+            errors=_make_json_safe(run_result.get('errors', [])),
+            duration_seconds=run_result.get('duration_seconds', 0.0),
+            data_timestamp=data_ts,
+            forecast_valid_range=_make_json_safe(run_result.get('forecast_valid_range')),
+            freshness=freshness_str,
+            source_health=_make_json_safe(run_result.get('source_health'))
+        )
+        session.add(db_run)
+        session.flush()
+        return db_run.id
+
+
+def get_latest_pipeline_run(session: Session) -> Optional[dict]:
+    """Retrieve the most recent pipeline run record."""
+    db_run = session.query(PipelineRunDB).order_by(PipelineRunDB.started_at.desc()).first()
+    if not db_run:
+        return None
+    return {
+        "run_id": db_run.run_id,
+        "started_at": db_run.started_at.isoformat() if db_run.started_at else None,
+        "completed_at": db_run.completed_at.isoformat() if db_run.completed_at else None,
+        "status": db_run.status,
+        "source": db_run.source,
+        "points_requested": db_run.points_requested,
+        "points_processed": db_run.points_processed,
+        "points_failed": db_run.points_failed,
+        "districts_processed": db_run.districts_processed,
+        "alerts_generated": db_run.alerts_generated,
+        "warnings": db_run.warnings or [],
+        "errors": db_run.errors or [],
+        "duration_seconds": db_run.duration_seconds,
+        "data_timestamp": db_run.data_timestamp.isoformat() if db_run.data_timestamp else None,
+        "forecast_valid_range": db_run.forecast_valid_range,
+        "freshness": db_run.freshness,
+        "source_health": db_run.source_health,
+    }
+
+
+def save_latest_precomputed_state(key: str, run_id: str, data: dict, updated_at: datetime, session: Session) -> int:
+    """Save or update precomputed latest state in database."""
+    safe_data = _make_json_safe(data)
+    existing = session.query(LatestStateDB).filter(LatestStateDB.key == key).first()
+    if existing:
+        existing.run_id = run_id
+        existing.data = safe_data
+        existing.updated_at = updated_at
+        session.flush()
+        return existing.id
+    else:
+        db_state = LatestStateDB(
+            key=key,
+            run_id=run_id,
+            data=safe_data,
+            updated_at=updated_at
+        )
+        session.add(db_state)
+        session.flush()
+        return db_state.id
+
+
+def get_latest_precomputed_state(key: str, session: Session) -> Optional[dict]:
+    """Get precomputed latest state for a key."""
+    existing = session.query(LatestStateDB).filter(LatestStateDB.key == key).first()
+    if not existing:
+        return None
+    return {
+        "key": existing.key,
+        "run_id": existing.run_id,
+        "updated_at": existing.updated_at.isoformat() if existing.updated_at else None,
+        "data": existing.data
+    }
+

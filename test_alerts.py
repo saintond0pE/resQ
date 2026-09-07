@@ -210,6 +210,7 @@ def _make_state_result(
         mean_resq_score=55.0,
         score_spread=45.0,
         is_population_weighted=False,
+        population_weighting_note="Unweighted district median",
     )
     severity = StateSeverity(
         high_plus_count=5,
