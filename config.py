@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "resQ Heatwave Early Warning System"
     APP_VERSION: str = "0.1.0"
     DEBUG: bool = True
+    DEMO_MODE: bool = True
     
     # Pipeline & Scheduling Configuration
     FRESH_THRESHOLD_HOURS: float = 3.0

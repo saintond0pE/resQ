@@ -711,6 +711,20 @@ Same valid time from a later retrieval is a new snapshot, not a duplicate.
 - **Hotspot Ranking**: Deterministic sorting (descending by `resq_score`, tie-breaking alphabetically by district name / ID).
 - **RESQ_SCORE Non-Interference**: Universal operational score remains `RESQ_SCORE = 0–100` (unchanged).
 
+## Chapter 3 Prototype Pivot — Frontend-Ready API & Deterministic Demo Mode
+
+### Architecture & Data Contract Strategy
+- **Frontend Consumes Backend Intelligence**: The frontend NEVER calculates `RESQ_SCORE` or thermal indices. All risk logic remains on the backend.
+- **REST API Endpoints**:
+  - `GET /api/dashboard`: State & National heatwave overview summary.
+  - `GET /api/districts`: District summary list for map visualization (`RESQ_SCORE`, band, peak risk, priority).
+  - `GET /api/district/{district_id}`: Detail intelligence panel (Thermal indices, temporal persistence, historical anomaly, drivers, recommendations, alert status).
+  - `GET /api/district/{district_id}/forecast`: 120-hour forecast time series sequence.
+  - `GET /api/alerts`: Active operational alerts list.
+- **Deterministic Demo Mode**: `demo_data.py` provides realistic, fixed sample data for 5 Indian districts covering all risk bands (`LOW`, `MODERATE`, `HIGH`, `VERY_HIGH`, `EXTREME`).
+- **Contract Equivalence**: Live precomputed data and demo data share the exact same Pydantic response contracts (`DistrictSummary`, `DistrictDetailResponse`, `DistrictForecastResponse`, `AlertListResponse`, `DashboardSummaryResponse`).
+- **Deferred Advanced Features**: Advanced ML calibration and Adaptive Capacity & Infrastructure Intelligence are intentionally deferred to prioritize working prototype functionality for the presentation.
+
 ## Durable Limitations (must not silently disappear)
 1. Open-Meteo current and forecast values are **MODEL_DERIVED**, not station observations.
 2. Production boundaries use **Census 2011** district geometry and may not reflect recent district changes.

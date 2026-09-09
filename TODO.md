@@ -312,10 +312,29 @@ CASE B: retrieval lineage only. Retrieval lineage is not NWP model-run identity.
 - Chapter 2 tests: 152 passed.
 - Full regression suite: 271 passed.
 
-## Next Unit
-- Chapter 2 Unit 7: Alert threshold policy & escalation triggers
-- GIS visualization/dashboard
-- Citizen and authority interfaces
+## Prototype Pivot — Prompt 1 of 6 Status
+✅ COMPLETED - Backend Freeze + Frontend-Ready API + Deterministic Demo Mode
+
+### Completed
+- Added deterministic demo data provider (`demo_data.py`) with sample data for Delhi, Nagpur, Mumbai, Bengaluru, and Shimla across all 5 risk bands (LOW, MODERATE, HIGH, VERY_HIGH, EXTREME).
+- Configured application `DEMO_MODE=True` in `config.py`.
+- Refined FastAPI endpoints in `api.py`:
+  - `GET /api/dashboard` (State & National overview)
+  - `GET /api/districts` (District summary list)
+  - `GET /api/district/{district_id}` (Detail intelligence panel)
+  - `GET /api/district/{district_id}/forecast` (120-hr forecast sequence)
+  - `GET /api/alerts` (Structured operational alerts list)
+- Preserved backward compatibility for legacy endpoints (`/api/districts/latest`, `/api/alerts/latest`).
+- Built dedicated API test suite in `test_api.py` (10 tests passing).
+- Verified contract equivalence and 0 regressions across all 348 unit tests.
+
+### Intentionally Deferred Work
+- Advanced ML training and model calibration (not needed for presentation prototype).
+- Adaptive Capacity & Infrastructure Intelligence (hospital beds, cooling shelters real-time sensors).
+- Direct SMS/WhatsApp/Push external notification gateways.
+
+## Next Step (Prompt 2 of 6)
+- Build React / GIS Frontend Dashboard consuming the resQ backend API contracts.
 
 ## Known Issues & Limitations
 - UTCI depends on valid input domains and inherits MRT calculation/estimation limitations.
