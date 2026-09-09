@@ -23,6 +23,7 @@ export const App: React.FC = () => {
   const [selectedForecast, setSelectedForecast] = useState<DistrictForecastResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [panelLoading, setPanelLoading] = useState<boolean>(false);
+  const [panelError, setPanelError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Load overall dashboard & district list
@@ -57,6 +58,7 @@ export const App: React.FC = () => {
 
     let isMounted = true;
     setPanelLoading(true);
+    setPanelError(null);
 
     Promise.all([
       ApiClient.getDistrictDetail(selectedDistrictId, demoMode),
@@ -70,7 +72,7 @@ export const App: React.FC = () => {
       })
       .catch((err) => {
         if (isMounted) {
-          console.error('Failed to load district detail:', err);
+          setPanelError(err.message || 'Failed to load district intelligence.');
         }
       })
       .finally(() => {
@@ -217,6 +219,7 @@ export const App: React.FC = () => {
               detail={selectedDetail}
               forecast={selectedForecast}
               loading={panelLoading}
+              error={panelError}
             />
           </div>
 

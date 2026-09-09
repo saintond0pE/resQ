@@ -13,9 +13,10 @@ import { MapTooltip, TooltipData } from './MapTooltip';
 import { MapLegend } from './MapLegend';
 import { RISK_FILL_COLOR_EXPRESSION } from '../utils/riskColors';
 
-// We import the GeoJSON statically via Vite's JSON import.
-// The file is ~4 MB and Vite will inline it into the bundle.
-import districtsGeoJson from '../../data/india_districts.geojson';
+// Vite's raw asset query preserves the repository's single production boundary file.
+import districtsGeoJsonRaw from '../../../data/india_districts.geojson?raw';
+
+const districtsGeoJson = JSON.parse(districtsGeoJsonRaw) as GeoJSON.FeatureCollection;
 
 /* ------------------------------------------------------------------ */
 /*  Constants                                                          */
@@ -75,6 +76,18 @@ function featureDistrictId(props: Record<string, any>): string {
   return `${stName}_${dtName}`;
 }
 
+function featureDistrictIdAliases(props: Record<string, any>): string[] {
+  const stCode = props.st_code;
+  const dtCode = props.dt_code;
+  if (stCode && dtCode) {
+    return [
+      `${stCode}_${dtCode}`,
+      `${String(stCode).padStart(2, '0')}_${String(dtCode).padStart(3, '0')}`,
+    ];
+  }
+  return [];
+}
+
 /**
  * Merge backend district data into a deep-cloned copy of the static GeoJSON.
  * Adds `district_id`, `risk_level`, `resq_score`, `district_name`, `state_name`
@@ -85,20 +98,27 @@ function enrichGeoJson(
   districts: DistrictSummary[],
 ): GeoJSON.FeatureCollection {
   const lookup = new Map<string, DistrictSummary>();
+  const nameLookup = new Map<string, DistrictSummary>();
   for (const d of districts) {
     lookup.set(d.district_id, d);
+    nameLookup.set(`${d.state_name.toLowerCase()}_${d.district_name.toLowerCase()}`, d);
   }
 
   const enrichedFeatures = geojson.features.map((feature) => {
     const props = feature.properties ?? {};
     const id = featureDistrictId(props);
-    const match = lookup.get(id);
+    const match =
+      lookup.get(id) ??
+      featureDistrictIdAliases(props).map((alias) => lookup.get(alias)).find(Boolean) ??
+      nameLookup.get(
+        `${String(props.st_nm ?? '').toLowerCase()}_${String(props.district ?? '').toLowerCase()}`,
+      );
 
     return {
       ...feature,
       properties: {
         ...props,
-        district_id: id,
+        district_id: match?.district_id ?? id,
         risk_level: match?.risk_level ?? null,
         resq_score: match?.resq_score ?? null,
         district_name: match?.district_name ?? props.district ?? 'Unknown',
@@ -118,8 +138,11 @@ export const DistrictMap = forwardRef<DistrictMapHandle, DistrictMapProps>(
   ({ districts, selectedDistrictId, onSelectDistrict, demoMode }, ref) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
+    const districtsRef = useRef(districts);
     const [tooltip, setTooltip] = useState<TooltipData | null>(null);
     const hoveredFeatureId = useRef<string | null>(null);
+
+    districtsRef.current = districts;
 
     // ----------------------------------------------------------
     //  Expose imperative handle (flyToDistrict)
@@ -135,7 +158,7 @@ export const DistrictMap = forwardRef<DistrictMapHandle, DistrictMapProps>(
         // Get the internal data – walk the enriched GeoJSON
         const enriched = enrichGeoJson(
           districtsGeoJson as unknown as GeoJSON.FeatureCollection,
-          districts,
+          districtsRef.current,
         );
         const feature = enriched.features.find(
           (f) => f.properties?.district_id === districtId,
@@ -205,7 +228,7 @@ export const DistrictMap = forwardRef<DistrictMapHandle, DistrictMapProps>(
         // Add the district GeoJSON source
         const enriched = enrichGeoJson(
           districtsGeoJson as unknown as GeoJSON.FeatureCollection,
-          districts,
+          districtsRef.current,
         );
 
         map.addSource(SOURCE_ID, {
@@ -220,7 +243,7 @@ export const DistrictMap = forwardRef<DistrictMapHandle, DistrictMapProps>(
           type: 'fill',
           source: SOURCE_ID,
           paint: {
-            'fill-color': RISK_FILL_COLOR_EXPRESSION,
+            'fill-color': RISK_FILL_COLOR_EXPRESSION as any,
             'fill-opacity': [
               'case',
               ['boolean', ['feature-state', 'hover'], false],
@@ -325,16 +348,24 @@ export const DistrictMap = forwardRef<DistrictMapHandle, DistrictMapProps>(
     // ----------------------------------------------------------
     useEffect(() => {
       const map = mapRef.current;
-      if (!map || !map.isStyleLoaded()) return;
+      if (!map) return;
 
-      const source = map.getSource(SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
-      if (!source) return;
+      const updateSource = () => {
+        const source = map.getSource(SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
+        if (!source) return;
 
-      const enriched = enrichGeoJson(
-        districtsGeoJson as unknown as GeoJSON.FeatureCollection,
-        districts,
-      );
-      source.setData(enriched);
+        const enriched = enrichGeoJson(
+          districtsGeoJson as unknown as GeoJSON.FeatureCollection,
+          districts,
+        );
+        source.setData(enriched);
+      };
+
+      if (map.isStyleLoaded()) {
+        updateSource();
+      } else {
+        map.once('idle', updateSource);
+      }
     }, [districts]);
 
     // ----------------------------------------------------------

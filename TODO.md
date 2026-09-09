@@ -150,6 +150,19 @@
 
 ## Future Units
 
+## Prompt 3 Status
+✅ COMPLETED - GIS Intelligence Layer
+
+### Completed
+- MapLibre GL JS map uses the existing Census 2011 Indian district GeoJSON.
+- Backend district summaries provide RESQ scores and risk bands; the frontend does not calculate risk.
+- District polygons support risk colouring, neutral missing-data styling, hover details, click selection, search, and panel synchronization.
+- Deterministic demo and live API responses use the same frontend contract, with visible mode status and API failure states.
+
+### Verified Limitations
+- The boundary source remains Census 2011 geography with its existing skipped features, district-name collisions, and MultiPolygon limitations.
+- Boundary data is bundled from the repository, which produces a large frontend chunk.
+
 ## Unit 6 Status
 ✅ COMPLETED - Thermal Stress Engine
 
