@@ -10,7 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@turf/centroid": "^7.4.0",
+    "@turf/helpers": "^7.4.0",
     "lucide-react": "^0.344.0",
+    "maplibre-gl": "^6.9.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },

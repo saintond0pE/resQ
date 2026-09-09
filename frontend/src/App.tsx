@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
-import { MapPlaceholder } from './components/MapPlaceholder';
+import { DistrictMap, DistrictMapHandle } from './components/DistrictMap';
 import { DistrictSummaryCard } from './components/DistrictSummaryCard';
 import { DistrictIntelligencePanel } from './components/DistrictIntelligencePanel';
 import { DistrictSelector } from './components/DistrictSelector';
@@ -14,6 +14,7 @@ import {
 import { Flame, AlertTriangle } from 'lucide-react';
 
 export const App: React.FC = () => {
+  const mapRef = useRef<DistrictMapHandle>(null);
   const [demoMode, setDemoMode] = useState<boolean>(true);
   const [dashboard, setDashboard] = useState<DashboardSummaryResponse | null>(null);
   const [districts, setDistricts] = useState<DistrictSummary[]>([]);
@@ -88,6 +89,11 @@ export const App: React.FC = () => {
   const handleToggleDemoMode = () => {
     setDemoMode((prev) => !prev);
   };
+
+  const handleSelectDistrict = useCallback((districtId: string) => {
+    setSelectedDistrictId(districtId);
+    mapRef.current?.flyToDistrict(districtId);
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -164,7 +170,7 @@ export const App: React.FC = () => {
                 <DistrictSelector
                   districts={districts}
                   selectedDistrictId={selectedDistrictId}
-                  onSelectDistrict={setSelectedDistrictId}
+                  onSelectDistrict={handleSelectDistrict}
                 />
               </div>
 
@@ -175,12 +181,14 @@ export const App: React.FC = () => {
               </div>
             </div>
 
-            {/* GIS Map Canvas Container Placeholder */}
+            {/* GIS Map Canvas */}
             <div className="flex-1">
-              <MapPlaceholder
+              <DistrictMap
+                ref={mapRef}
                 districts={districts}
                 selectedDistrictId={selectedDistrictId}
-                onSelectDistrict={setSelectedDistrictId}
+                onSelectDistrict={handleSelectDistrict}
+                demoMode={demoMode}
               />
             </div>
 
@@ -195,7 +203,7 @@ export const App: React.FC = () => {
                     key={d.district_id}
                     district={d}
                     selected={selectedDistrictId === d.district_id}
-                    onSelect={setSelectedDistrictId}
+                    onSelect={handleSelectDistrict}
                   />
                 ))}
               </div>
@@ -218,7 +226,7 @@ export const App: React.FC = () => {
 
       {/* Footer */}
       <footer className="border-t border-slate-800/80 bg-slate-950 py-3 text-center text-xs text-slate-500">
-        resQ Heatwave Early Warning System · Prototype Push Prompt 2 (Frontend Foundation)
+        resQ Heatwave Early Warning System · Prototype Push Prompt 3 (GIS Intelligence Layer)
       </footer>
 
     </div>
