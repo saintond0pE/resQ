@@ -1,5 +1,5 @@
 {
-  "buildCommand": "pnpm --dir frontend install --frozen-lockfile && pnpm --dir frontend build",
+  "buildCommand": "pnpm --dir frontend install --no-frozen-lockfile && pnpm --dir frontend build",
   "outputDirectory": "frontend/dist/public",
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/index.py" },
