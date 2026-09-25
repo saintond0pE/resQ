@@ -22,18 +22,22 @@ export const ForecastCyclesView: React.FC<ForecastCyclesViewProps> = ({
   districts,
   onSelectDistrict,
 }) => {
-  const [selectedCycle, setSelectedCycle] = useState<string>("06:00 IST (NOW)");
-  const [filterText, setFilterText] = useState<string>("");
-  const [sortBy, setSortBy] = useState<"score" | "name">("score");
-
+  const now = new Date();
+  const formatDate = (hoursAhead: number) =>
+    new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", timeZone: "Asia/Kolkata" })
+      .format(new Date(now.getTime() + hoursAhead * 60 * 60 * 1000))
+      .toUpperCase();
   const cycles = [
     "06:00 IST (NOW)",
     "+12H (18:00 IST)",
-    "+24H (10 SEP)",
-    "+48H (11 SEP)",
-    "+72H (12 SEP)",
+    `+24H (${formatDate(24)})`,
+    `+48H (${formatDate(48)})`,
+    `+72H (${formatDate(72)})`,
     "+120H (5 DAYS)",
   ];
+  const [selectedCycle, setSelectedCycle] = useState<string>(cycles[0]);
+  const [filterText, setFilterText] = useState<string>("");
+  const [sortBy, setSortBy] = useState<"score" | "name">("score");
 
   const filteredDistricts = districts
     .filter((d) => d.district_name.toLowerCase().includes(filterText.toLowerCase()))

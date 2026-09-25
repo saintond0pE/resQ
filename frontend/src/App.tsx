@@ -15,7 +15,7 @@ import { Flame, AlertTriangle } from 'lucide-react';
 
 export const App: React.FC = () => {
   const mapRef = useRef<DistrictMapHandle>(null);
-  const [demoMode, setDemoMode] = useState<boolean>(true);
+  const [demoMode, setDemoMode] = useState<boolean>(false);
   const [dashboard, setDashboard] = useState<DashboardSummaryResponse | null>(null);
   const [districts, setDistricts] = useState<DistrictSummary[]>([]);
   const [selectedDistrictId, setSelectedDistrictId] = useState<string>('07_001'); // Default Delhi

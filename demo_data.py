@@ -17,8 +17,8 @@ from typing import Any, Dict, List, Optional
 # LOW: 0-24, MODERATE: 25-49, HIGH: 50-69, VERY_HIGH: 70-84, EXTREME: 85-100
 
 def get_demo_timestamp_now() -> datetime:
-    """Return a fixed/deterministic current reference timestamp in UTC."""
-    return datetime(2026, 5, 15, 12, 0, 0, tzinfo=timezone.utc)
+    """Return the current reference timestamp in UTC."""
+    return datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
 
 
 def get_demo_districts() -> List[Dict[str, Any]]:
@@ -635,4 +635,5 @@ def get_demo_dashboard_summary() -> Dict[str, Any]:
             "LOW": sum(1 for a in alerts if a["priority"] == "LOW"),
         },
         "top_hotspots": hotspots,
+        "freshness": "FRESH",
     }

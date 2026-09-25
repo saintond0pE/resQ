@@ -26,9 +26,15 @@ from database import (
     get_latest_precomputed_state,
     init_db,
 )
+from models import FreshnessStatus
 from pipeline import resQPipeline
 from scheduler import PipelineScheduler
 import demo_data
+
+# User profile imports
+from models_user import UserProfileDB
+from schemas_user import UserProfileCreate, UserProfileUpdate, UserProfileResponse
+from personalization import interpret_profile
 
 app = FastAPI(
     title="resQ Heatwave Early Warning System API",
@@ -44,6 +50,9 @@ scheduler_instance = PipelineScheduler(pipeline=pipeline_instance)
 @app.on_event("startup")
 def startup_event():
     init_db()
+    # Start periodic pipeline scheduler if configured
+    if settings.SCHEDULER_ENABLED:
+        scheduler_instance.start()
 
 
 # ---------------------------------------------------------------------------
@@ -150,6 +159,8 @@ class DashboardSummaryResponse(BaseModel):
     risk_distribution: Dict[str, int]
     active_alert_counts: Dict[str, int]
     top_hotspots: List[DistrictSummary]
+    freshness: FreshnessStatus
+    data_timestamp: Optional[str] = None
 
 
 class RunPipelineRequest(BaseModel):
@@ -193,9 +204,13 @@ def get_dashboard_summary(demo: Optional[bool] = Query(None, description="Force 
             summaries = []
             counts = {"LOW": 0, "MODERATE": 0, "HIGH": 0, "VERY_HIGH": 0, "EXTREME": 0}
             for d in dist_list:
+                # Safeguard against None values for score and band
                 band = d.get("dominant_risk_class", "LOW")
                 score = d.get("representative_sampled_risk", 0.0)
-                counts[band] = counts.get(band, 0) + 1
+                # Ensure correct types
+                safe_band = band if isinstance(band, str) else "LOW"
+                safe_score = score if isinstance(score, (int, float)) else 0.0
+                counts[safe_band] = counts.get(safe_band, 0) + 1
                 summaries.append(DistrictSummary(
                     district_id=d.get("district_id", "UNKNOWN"),
                     district_name=d.get("district_name", "Unknown"),
@@ -203,10 +218,10 @@ def get_dashboard_summary(demo: Optional[bool] = Query(None, description="Force 
                     state_name=d.get("state_name", "Unknown"),
                     latitude=d.get("latitude", 0.0),
                     longitude=d.get("longitude", 0.0),
-                    resq_score=score,
-                    risk_level=band,
+                    resq_score=safe_score,
+                    risk_level=safe_band,
                     confidence=d.get("overall_district_confidence", "HIGH"),
-                    current_status=f"Risk score {score:.1f}",
+                    current_status=f"Risk score {safe_score:.1f}" if safe_score is not None else "Risk score N/A",
                     peak_risk_score=d.get("worst_sampled_risk", score),
                     peak_valid_at=None,
                     time_to_peak_hours=None,
@@ -222,6 +237,15 @@ def get_dashboard_summary(demo: Optional[bool] = Query(None, description="Force 
                 prio = a.get("priority", "LOW")
                 alert_counts[prio] = alert_counts.get(prio, 0) + 1
 
+            # Retrieve latest pipeline run for freshness metadata
+            # Retrieve latest pipeline run for freshness metadata
+            latest_run = get_latest_pipeline_run(session)
+            if latest_run:
+                freshness_val = latest_run.get("freshness")
+                freshness = FreshnessStatus(freshness_val) if freshness_val else FreshnessStatus.UNAVAILABLE
+            else:
+                freshness = FreshnessStatus.UNAVAILABLE
+            data_ts = latest_run.get("data_timestamp") if latest_run else None
             return DashboardSummaryResponse(
                 system_status="OPERATIONAL",
                 demo_mode=False,
@@ -230,7 +254,9 @@ def get_dashboard_summary(demo: Optional[bool] = Query(None, description="Force 
                 analyzed_districts_count=len(summaries),
                 risk_distribution=counts,
                 active_alert_counts=alert_counts,
-                top_hotspots=top_hotspots
+                top_hotspots=top_hotspots,
+                freshness=freshness,
+                data_timestamp=data_ts,
             )
 
     # Fallback to demo mode
@@ -408,25 +434,56 @@ def get_district_forecast(
     Returns 120-hour forecast points with valid times, temperatures, thermal indices,
     and RESQ risk scores.
     """
+    # REAL forecast data retrieval
     use_demo = _is_demo_requested(demo)
-
     if not use_demo:
         with get_db_session() as session:
-            db_state = get_latest_precomputed_state("district_assessments", session)
-        if db_state and "data" in db_state and district_id in db_state["data"]:
-            # Build sequence from demo generator for structure consistency
-            demo_fc = demo_data.get_demo_forecast(district_id)
-            if demo_fc:
-                demo_fc["demo_mode"] = False
-                return DistrictForecastResponse(**demo_fc)
-
+            # Fetch all weather records for the district, ordered by forecast_valid_at
+            records = session.query(WeatherRecordDB).filter(
+                WeatherRecordDB.district_id == district_id
+            ).order_by(WeatherRecordDB.forecast_valid_at).all()
+            if records:
+                # Build sequence of ForecastTimePoint objects
+                sequence: List[ForecastTimePoint] = []
+                for r in records:
+                    tp = ForecastTimePoint(
+                        valid_time=r.forecast_valid_at.isoformat(),
+                        forecast_valid_at=r.forecast_valid_at.isoformat(),
+                        retrieved_at=r.retrieved_at.isoformat() if r.retrieved_at else None,
+                        temperature=r.temperature,
+                        relative_humidity=r.relative_humidity,
+                        wind_speed=r.wind_speed,
+                        apparent_temperature=None,
+                        utci=None,
+                        wbgt=None,
+                        heat_index=None,
+                        resq_score=r.human_heat_risk_score or 0.0,
+                        risk_class=r.human_heat_risk_category or "LOW",
+                        confidence="HIGH",
+                    )
+                    sequence.append(tp)
+                # Determine forecast hours span
+                first = records[0].forecast_valid_at
+                last = records[-1].forecast_valid_at
+                forecast_hours = int((last - first).total_seconds() // 3600) if last and first else 0
+                return DistrictForecastResponse(
+                    demo_mode=False,
+                    district_id=district_id,
+                    district_name=records[0].district_name or "",
+                    state_name=records[0].state_name or "",
+                    total_points=len(sequence),
+                    forecast_hours=forecast_hours,
+                    retrieved_at=records[0].retrieved_at.isoformat() if records[0].retrieved_at else None,
+                    sequence=sequence,
+                )
+        # Fallback to demo if no live records found
+    # Use demo data as fallback
     demo_fc = demo_data.get_demo_forecast(district_id)
     if not demo_fc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Forecast for district '{district_id}' not found."
         )
-
     return DistrictForecastResponse(
         demo_mode=True,
         **demo_fc

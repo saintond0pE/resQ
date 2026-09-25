@@ -8,8 +8,8 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 from contextlib import contextmanager
 from config import settings
-
 Base = declarative_base()
+from models_user import UserProfileDB  # noqa: F401
 
 
 class WeatherRecordDB(Base):
@@ -162,6 +162,17 @@ def migrate_schema():
     _ensure_column("weather_records", "forecast_snapshot_id", "VARCHAR(200)")
     _ensure_column("weather_records", "forecast_horizon_hours", "FLOAT")
     _ensure_column("weather_records", "forecast_lineage_type", "VARCHAR(50)")
+    # Analytical output columns added for Chapter 1 and risk modules
+    _ensure_column("weather_records", "thermal_result", "JSON")
+    _ensure_column("weather_records", "thermal_hazard_score", "FLOAT")
+    _ensure_column("weather_records", "thermal_classification", "VARCHAR(50)")
+    _ensure_column("weather_records", "risk_result", "JSON")
+    _ensure_column("weather_records", "human_heat_risk_score", "FLOAT")
+    _ensure_column("weather_records", "human_heat_risk_category", "VARCHAR(50)")
+    _ensure_column("weather_records", "priority_level", "VARCHAR(50)")
+    _ensure_column("weather_records", "decision_support_summary", "JSON")
+    _ensure_column("weather_records", "alert_level", "VARCHAR(50)")
+    _ensure_column("weather_records", "primary_drivers", "JSON")
 
 
 def init_db():

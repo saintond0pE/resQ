@@ -45,4 +45,40 @@ describe("resQ Frontend Unit Tests", () => {
     expect(gayaDetail.resq_score).toBe(88.5);
     expect(gayaDetail.risk_level).toBe("EXTREME");
   });
+
+  it("verifies GeoJSON bounding box and centroid calculations for district geometries", async () => {
+    const { getGeometryBounds, getGeometryCentroid, BIHAR_MAP_BOUNDS } = await import(
+      "../utils/geoBounds"
+    );
+    const biharGeoJson = (await import("../data/bihar_districts.json")).default;
+
+    expect(biharGeoJson.features.length).toBeGreaterThan(0);
+    const patnaFeature = biharGeoJson.features.find(
+      (f: any) => f.properties?.district?.toLowerCase() === "patna"
+    );
+    expect(patnaFeature).toBeDefined();
+
+    const bounds = getGeometryBounds(patnaFeature.geometry);
+    expect(bounds).not.toBeNull();
+    if (bounds) {
+      const [[minLng, minLat], [maxLng, maxLat]] = bounds;
+      expect(minLng).toBeGreaterThanOrEqual(84.0);
+      expect(maxLng).toBeLessThanOrEqual(87.0);
+      expect(minLat).toBeGreaterThanOrEqual(25.0);
+      expect(maxLat).toBeLessThanOrEqual(26.5);
+    }
+
+    const centroid = getGeometryCentroid(patnaFeature.geometry);
+    expect(centroid).not.toBeNull();
+    if (centroid) {
+      const [lng, lat] = centroid;
+      expect(lng).toBeGreaterThan(84.5);
+      expect(lng).toBeLessThan(86.5);
+      expect(lat).toBeGreaterThan(25.0);
+      expect(lat).toBeLessThan(26.0);
+    }
+
+    expect(BIHAR_MAP_BOUNDS[0][0]).toBeLessThan(BIHAR_MAP_BOUNDS[1][0]);
+    expect(BIHAR_MAP_BOUNDS[0][1]).toBeLessThan(BIHAR_MAP_BOUNDS[1][1]);
+  });
 });

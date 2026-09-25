@@ -384,6 +384,14 @@ export default function Home() {
   };
 
   const activeAlertsCount = districts.filter((d) => d.resq_score >= 50).length;
+  const forecastCycleDate = new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  })
+    .format(new Date())
+    .toUpperCase();
 
   return (
     <div className="app-shell">
@@ -404,7 +412,7 @@ export default function Home() {
         <div className="cycle-block">
           <span className="eyebrow">FORECAST CYCLE</span>
           <strong>
-            09 SEP 2026 <span>·</span> 06:00 IST
+            {forecastCycleDate} <span>·</span> 06:00 IST
           </strong>
           <span className="pipeline">
             <StatusDot /> DATA PIPELINE OPERATIONAL
@@ -513,6 +521,12 @@ export default function Home() {
               aria-label="Search district"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && visibleDistricts.length > 0) {
+                  selectDistrict(visibleDistricts[0]);
+                  setSearch("");
+                }
+              }}
               placeholder="Search district"
             />
             {search && (
